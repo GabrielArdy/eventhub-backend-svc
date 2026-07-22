@@ -1,0 +1,17 @@
+go 1.25.0
+
+use (
+	./proto
+	./apps/gateway
+	./services/auth-service
+	./pkg/logger
+	./pkg/telemetry
+	./pkg/config
+	./pkg/errors
+	./pkg/validator
+	./pkg/grpcmiddleware
+	./pkg/httpmiddleware
+	./pkg/redislock
+	./pkg/outbox
+	./pkg/testkit
+)

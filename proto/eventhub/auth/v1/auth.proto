@@ -1,0 +1,174 @@
+syntax = "proto3";
+
+package eventhub.auth.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/eventhub-id/eventhub-backend/proto/eventhub/auth/v1;authv1";
+
+// AuthService implements the Identity & Access bounded context
+// (05-domain-driven-design.md §1). Only auth-service holds the RS256
+// private key used to mint access tokens (11-security-architecture.md §1).
+service AuthService {
+  // Register creates a new User in PENDING_VERIFICATION state and sends
+  // a verification email. Not retried automatically by the Gateway.
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+
+  rpc VerifyEmail(VerifyEmailRequest) returns (VerifyEmailResponse);
+
+  // Login is rejected with FAILED_PRECONDITION (ACCOUNT_LOCKED) once
+  // LockoutPolicy's 5-attempts/30-minute threshold is reached (FR-AUTH-003).
+  rpc Login(LoginRequest) returns (LoginResponse);
+
+  // RefreshToken exchanges a valid, unrevoked refresh token for a new
+  // access/refresh token pair. Idempotent is not applicable — a used
+  // refresh token is always rotated.
+  rpc RefreshToken(RefreshTokenRequest) returns (RefreshTokenResponse);
+
+  rpc ForgotPassword(ForgotPasswordRequest) returns (ForgotPasswordResponse);
+
+  // ResetPassword revokes every other active refresh token for the user
+  // once the password is changed (FR-AUTH-005).
+  rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
+
+  // ApplyOrganizer transitions a caller from END_USER to a PENDING
+  // OrganizerApplication (FR-AUTH-006). Requires an authenticated END_USER.
+  rpc ApplyOrganizer(ApplyOrganizerRequest) returns (ApplyOrganizerResponse);
+
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+
+  rpc UpdateMe(UpdateMeRequest) returns (UpdateMeResponse);
+
+  // UnlockAccount is called exclusively by admin-service, which conforms
+  // entirely to auth-service's existing operations (FR-ADM-002,
+  // 05-domain-driven-design.md §6 Conformist pattern).
+  rpc UnlockAccount(UnlockAccountRequest) returns (UnlockAccountResponse);
+
+  // ApproveOrganizerApplication and RejectOrganizerApplication are called
+  // exclusively by admin-service (FR-ADM-001, Conformist pattern) — the
+  // only path that transitions a User's Role from END_USER to ORGANIZER.
+  rpc ApproveOrganizerApplication(ApproveOrganizerApplicationRequest) returns (ApproveOrganizerApplicationResponse);
+  rpc RejectOrganizerApplication(RejectOrganizerApplicationRequest) returns (RejectOrganizerApplicationResponse);
+}
+
+message RegisterRequest {
+  string full_name = 1;
+  string email = 2;
+  string password = 3;
+  string role = 4; // END_USER | ORGANIZER
+}
+
+message RegisterResponse {
+  string user_id = 1;
+}
+
+message VerifyEmailRequest {
+  string token = 1;
+}
+
+message VerifyEmailResponse {
+  bool verified = 1;
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  int64 expires_in_seconds = 3;
+  string user_id = 4;
+  string role = 5;
+}
+
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+message RefreshTokenResponse {
+  string access_token = 1;
+  string refresh_token = 2;
+  int64 expires_in_seconds = 3;
+}
+
+message ForgotPasswordRequest {
+  string email = 1;
+}
+
+message ForgotPasswordResponse {
+  bool sent = 1;
+}
+
+message ResetPasswordRequest {
+  string token = 1;
+  string new_password = 2;
+}
+
+message ResetPasswordResponse {
+  bool reset = 1;
+}
+
+message ApplyOrganizerRequest {
+  string user_id = 1;
+  string organization_name = 2;
+  string identity_document_url = 3;
+}
+
+message ApplyOrganizerResponse {
+  string application_id = 1;
+  string status = 2; // PENDING
+}
+
+message GetMeRequest {
+  string user_id = 1;
+}
+
+message GetMeResponse {
+  string user_id = 1;
+  string full_name = 2;
+  string email = 3;
+  string role = 4;
+  string avatar_url = 5;
+  bool email_verified = 6;
+  google.protobuf.Timestamp created_at = 7;
+}
+
+message UpdateMeRequest {
+  string user_id = 1;
+  string full_name = 2;
+  string avatar_url = 3;
+}
+
+message UpdateMeResponse {
+  string user_id = 1;
+  string full_name = 2;
+  string avatar_url = 3;
+}
+
+message UnlockAccountRequest {
+  string user_id = 1;
+}
+
+message UnlockAccountResponse {
+  bool unlocked = 1;
+}
+
+message ApproveOrganizerApplicationRequest {
+  string application_id = 1;
+}
+
+message ApproveOrganizerApplicationResponse {
+  string user_id = 1;
+  string org_id = 2;
+}
+
+message RejectOrganizerApplicationRequest {
+  string application_id = 1;
+  string reason = 2;
+}
+
+message RejectOrganizerApplicationResponse {
+  bool rejected = 1;
+}

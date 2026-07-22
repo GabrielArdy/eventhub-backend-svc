@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package eventhub.common.v1;
+
+option go_package = "github.com/eventhub-id/eventhub-backend/proto/eventhub/common/v1;commonv1";
+
+// Money is always an integer minor-unit amount (IDR has no minor unit in
+// practice, but the field stays an int64 to avoid float arithmetic anywhere
+// in the system — see 10-database-design.md §Money Type).
+message Money {
+  int64 amount_idr = 1;
+}
+
+message PageRequest {
+  int32 page = 1;
+  int32 per_page = 2;
+}
+
+message PageResponse {
+  int32 page = 1;
+  int32 per_page = 2;
+  int64 total = 3;
+  int32 total_pages = 4;
+}
