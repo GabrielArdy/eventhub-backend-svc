@@ -1,4 +1,10 @@
-.PHONY: dev-up gen build test lint migrate install-tools gen-module build-module
+.PHONY: dev-up gen build test lint migrate migrate-all-up migrate-all-down install-tools gen-module build-module
+
+# Every service that has its own migrations directory
+# (06-monorepo-structure.md §3.7) — order matters for migrate-all-down:
+# reversed from migrate-all-up so a service isn't torn down before
+# whatever depends on it.
+SERVICES := auth-service event-service ticketing-service payment-service attendance-service reporting-service notification-service
 
 dev-up:
 	./scripts/dev-up.sh
@@ -16,7 +22,24 @@ lint:
 	golangci-lint run ./...
 
 migrate:
-	./scripts/migrate.sh $(SERVICE)
+	./scripts/migrate.sh $(SERVICE) $(DIRECTION)
+
+migrate-all-up:
+	@for svc in $(SERVICES); do \
+		echo "==> $$svc up"; \
+		./scripts/migrate.sh $$svc up || exit 1; \
+	done
+
+# goose's "down" reverts one migration step per invocation, not a
+# service's whole history — fine today since every service has exactly
+# one migration file (down == fully empty), but if any service ever
+# accumulates more than one, this needs to loop per-service until goose
+# reports nothing left to revert (or migrate.sh needs a down-to 0 mode).
+migrate-all-down:
+	@for svc in $(shell echo $(SERVICES) | tr ' ' '\n' | tac | tr '\n' ' '); do \
+		echo "==> $$svc down"; \
+		./scripts/migrate.sh $$svc down || exit 1; \
+	done
 
 # Pinned to the versions in 21-onboarding-guide.md so a container build
 # produces the same generated code `make gen` would locally. Idempotent —
