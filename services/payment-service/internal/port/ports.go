@@ -44,9 +44,13 @@ type OrderServiceClient interface {
 // PaymentGatewayClient abstracts Midtrans/Xendit — PaymentGatewayPolicy's
 // choice between them (circuit-breaker-driven per
 // 05-domain-driven-design.md §4) is out of this pass's scope; the only
-// implementation is a deterministic mock, since no real gateway
-// credentials exist in dev.
+// implementation is Midtrans (internal/adapter/midtrans).
 type PaymentGatewayClient interface {
 	CreateVirtualAccount(ctx context.Context, paymentRef string, amountIDR int64) (domain.GatewayInstructions, error)
 	CreateEwallet(ctx context.Context, paymentRef string, amountIDR int64) (domain.GatewayInstructions, error)
+	// Refund calls the gateway's own refund API (11-payment-module.md §8).
+	// paymentRef is the same order reference passed to
+	// CreateVirtualAccount/CreateEwallet, not the gateway's internal
+	// transaction ID.
+	Refund(ctx context.Context, paymentRef string, amountIDR int64, reason string) error
 }

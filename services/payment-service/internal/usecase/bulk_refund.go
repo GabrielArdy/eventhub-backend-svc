@@ -22,12 +22,13 @@ type BulkRefundUseCase struct {
 	payments port.PaymentRepository
 	refunds  port.RefundRepository
 	orders   port.OrderServiceClient
+	gateway  port.PaymentGatewayClient
 	pub      port.EventPublisher
 	clock    port.Clock
 }
 
-func NewBulkRefundUseCase(payments port.PaymentRepository, refunds port.RefundRepository, orders port.OrderServiceClient, pub port.EventPublisher, clock port.Clock) *BulkRefundUseCase {
-	return &BulkRefundUseCase{payments: payments, refunds: refunds, orders: orders, pub: pub, clock: clock}
+func NewBulkRefundUseCase(payments port.PaymentRepository, refunds port.RefundRepository, orders port.OrderServiceClient, gateway port.PaymentGatewayClient, pub port.EventPublisher, clock port.Clock) *BulkRefundUseCase {
+	return &BulkRefundUseCase{payments: payments, refunds: refunds, orders: orders, gateway: gateway, pub: pub, clock: clock}
 }
 
 func (uc *BulkRefundUseCase) Execute(ctx context.Context, eventID, reason string) error {
@@ -35,7 +36,7 @@ func (uc *BulkRefundUseCase) Execute(ctx context.Context, eventID, reason string
 	if err != nil {
 		return err
 	}
-	deps := refundDeps{payments: uc.payments, refunds: uc.refunds, orders: uc.orders, pub: uc.pub, clock: uc.clock}
+	deps := refundDeps{payments: uc.payments, refunds: uc.refunds, orders: uc.orders, gateway: uc.gateway, pub: uc.pub, clock: uc.clock}
 	for _, p := range payments {
 		_, _ = refundPayment(ctx, deps, p, domain.RefundTriggerOrganizerCancellation, reason)
 	}

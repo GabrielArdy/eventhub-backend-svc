@@ -21,12 +21,13 @@ type RequestRefundUseCase struct {
 	payments port.PaymentRepository
 	refunds  port.RefundRepository
 	orders   port.OrderServiceClient
+	gateway  port.PaymentGatewayClient
 	pub      port.EventPublisher
 	clock    port.Clock
 }
 
-func NewRequestRefundUseCase(payments port.PaymentRepository, refunds port.RefundRepository, orders port.OrderServiceClient, pub port.EventPublisher, clock port.Clock) *RequestRefundUseCase {
-	return &RequestRefundUseCase{payments: payments, refunds: refunds, orders: orders, pub: pub, clock: clock}
+func NewRequestRefundUseCase(payments port.PaymentRepository, refunds port.RefundRepository, orders port.OrderServiceClient, gateway port.PaymentGatewayClient, pub port.EventPublisher, clock port.Clock) *RequestRefundUseCase {
+	return &RequestRefundUseCase{payments: payments, refunds: refunds, orders: orders, gateway: gateway, pub: pub, clock: clock}
 }
 
 func (uc *RequestRefundUseCase) Execute(ctx context.Context, paymentID, userID, reason string) (*domain.Refund, error) {
@@ -37,5 +38,5 @@ func (uc *RequestRefundUseCase) Execute(ctx context.Context, paymentID, userID, 
 	if payment.UserID != userID {
 		return nil, apperrors.ErrUnauthorized
 	}
-	return refundPayment(ctx, refundDeps{payments: uc.payments, refunds: uc.refunds, orders: uc.orders, pub: uc.pub, clock: uc.clock}, payment, domain.RefundTriggerUserRequest, reason)
+	return refundPayment(ctx, refundDeps{payments: uc.payments, refunds: uc.refunds, orders: uc.orders, gateway: uc.gateway, pub: uc.pub, clock: uc.clock}, payment, domain.RefundTriggerUserRequest, reason)
 }

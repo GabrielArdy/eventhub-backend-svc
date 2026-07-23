@@ -32,7 +32,15 @@ type InitiatePaymentInput struct {
 // and persists a WAITING_PAYMENT Payment (11-payment-module.md §6).
 func (uc *InitiatePaymentUseCase) Execute(ctx context.Context, in InitiatePaymentInput) (*domain.Payment, error) {
 	method := domain.PaymentMethod(in.Method)
-	if method != domain.MethodBankTransfer && method != domain.MethodEwallet && method != domain.MethodCreditCard {
+	switch method {
+	case domain.MethodBankTransfer, domain.MethodEwallet:
+		// supported — dispatched to the gateway below.
+	case domain.MethodCreditCard:
+		// Midtrans Core API card charges need a card token minted
+		// client-side (Midtrans.js 3DS), which InitiatePaymentInput has
+		// no field for yet — out of this pass's scope.
+		return nil, &apperrors.ValidationError{Field: "method", Message: "credit card is not yet supported — use BANK_TRANSFER or EWALLET"}
+	default:
 		return nil, &apperrors.ValidationError{Field: "method", Message: "must be BANK_TRANSFER, EWALLET, or CREDIT_CARD"}
 	}
 

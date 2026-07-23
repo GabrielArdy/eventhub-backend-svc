@@ -16,6 +16,7 @@ type refundDeps struct {
 	payments port.PaymentRepository
 	refunds  port.RefundRepository
 	orders   port.OrderServiceClient
+	gateway  port.PaymentGatewayClient
 	pub      port.EventPublisher
 	clock    port.Clock
 }
@@ -24,8 +25,15 @@ type refundDeps struct {
 // individual buyer request (FR-PAY-005) and each payment refunded in a
 // bulk event-cancellation fan-out (FR-PAY-006): validate the payment is
 // PAID, call ticketing-service's RefundOrder (which owns the ticket-USED/
-// event-ONGOING invariants), mark the payment REFUNDED, record a Refund
-// audit row either way, and publish RefundCompleted on success.
+// event-ONGOING invariants), call the gateway's real refund API so money
+// actually moves back, mark the payment REFUNDED, record a Refund audit
+// row either way, and publish RefundCompleted on success.
+//
+// No saga/compensation exists across these three steps — if the gateway
+// refund fails after ticketing-service already released the
+// order/tickets, that inconsistency needs manual reconciliation from the
+// rejected Refund row, same limitation the ConfirmPaid/CancelOrder calls
+// already have elsewhere in this service.
 func refundPayment(ctx context.Context, deps refundDeps, payment *domain.Payment, trigger domain.RefundTrigger, reason string) (*domain.Refund, error) {
 	if payment.Status != domain.StatusPaid {
 		refund := domain.NewRejectedRefund(payment, trigger, reason, "NOT_REFUNDABLE", deps.clock.Now())
@@ -34,6 +42,12 @@ func refundPayment(ctx context.Context, deps refundDeps, payment *domain.Payment
 	}
 
 	if err := deps.orders.RefundOrder(ctx, payment.OrderID); err != nil {
+		refund := domain.NewRejectedRefund(payment, trigger, reason, err.Error(), deps.clock.Now())
+		_ = deps.refunds.Insert(ctx, refund)
+		return nil, err
+	}
+
+	if err := deps.gateway.Refund(ctx, payment.OrderID, payment.Fees.NetAmount.AmountIDR(), reason); err != nil {
 		refund := domain.NewRejectedRefund(payment, trigger, reason, err.Error(), deps.clock.Now())
 		_ = deps.refunds.Insert(ctx, refund)
 		return nil, err
