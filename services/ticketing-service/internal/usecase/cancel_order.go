@@ -34,7 +34,7 @@ func (uc *CancelOrderUseCase) Execute(ctx context.Context, orderID string) error
 	if err := order.Expire(uc.clock.Now()); err != nil {
 		return translateDomainErr(err)
 	}
-	releaseOrderInventory(ctx, uc.events, uc.seatLocker, order)
+	releaseOrderInventory(ctx, uc.events, uc.seatLocker, uc.pub, order)
 	if err := uc.orders.Update(ctx, order); err != nil {
 		return err
 	}
@@ -44,7 +44,7 @@ func (uc *CancelOrderUseCase) Execute(ctx context.Context, orderID string) error
 // releaseOrderInventory releases every item's held inventory — seat locks
 // (SeatID set) via SeatLocker, ZONE quota (SeatID nil) via event-service.
 // Shared by CancelOrderUseCase and ExpireOrdersUseCase.
-func releaseOrderInventory(ctx context.Context, events port.EventServiceClient, seatLocker *SeatLocker, order *domain.Order) {
+func releaseOrderInventory(ctx context.Context, events port.EventServiceClient, seatLocker *SeatLocker, pub port.EventPublisher, order *domain.Order) {
 	seatIDs := make([]domain.SeatID, 0)
 	for _, item := range order.Items {
 		if item.SeatID != nil {
@@ -55,5 +55,8 @@ func releaseOrderInventory(ctx context.Context, events port.EventServiceClient, 
 	}
 	if len(seatIDs) > 0 {
 		seatLocker.ReleaseSeats(ctx, seatIDs)
+		for _, id := range seatIDs {
+			_ = pub.Publish(ctx, domain.SeatReleased{EventID: order.EventID, SeatID: string(id)})
+		}
 	}
 }

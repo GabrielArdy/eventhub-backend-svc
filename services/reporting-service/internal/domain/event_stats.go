@@ -23,6 +23,13 @@ type EventStats struct {
 	GatewayFee   int64
 	RevenueNet   int64
 	CheckinCount int
+	// RefundTotal (FR-RPT-001) is incremented by a RefundCompleted
+	// consumer.
+	RefundTotal int64
+	// PayoutStatus (FR-RPT-001) mirrors payment-service's payout_status
+	// enum values (PENDING|PAID|FORFEITED) as plain text — populated by a
+	// PayoutFinalized consumer, never a live cross-service call.
+	PayoutStatus string
 }
 
 // TicketTypeSales is the FR-RPT-002 per-ticket-type breakdown.
@@ -55,4 +62,7 @@ type PlatformStats struct {
 	GMVIDR               int64
 	ActiveOrganizerCount int
 	EventCount           int
+	// RefundRate (FR-RPT-004) = sum(refund_total_idr) / sum(revenue_gross_idr)
+	// across every event, 0 when there's no GMV yet.
+	RefundRate float64
 }

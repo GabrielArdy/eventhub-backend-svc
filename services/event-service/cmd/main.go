@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"google.golang.org/grpc"
 
@@ -15,6 +16,14 @@ import (
 	eventv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/event/v1"
 	internal "github.com/eventhub-id/eventhub-backend/services/event-service/internal"
 )
+
+// saleWindowSweepInterval is FR-TKT-006's proactive sale-window close-out
+// — this service's first-ever ticker, same durable-fallback idiom as
+// payment-service/ticketing-service's existing sweeps. Tighter than a
+// daily-granularity job since ticket-type off-sale visibility (browse,
+// organizer views) is more time-sensitive, but still cheap: one indexed
+// bulk UPDATE per tick.
+const saleWindowSweepInterval = 5 * time.Minute
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -35,6 +44,26 @@ func main() {
 	if app.Relay != nil {
 		go app.Relay.Run(ctx)
 	}
+
+	go func() {
+		ticker := time.NewTicker(saleWindowSweepInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				n, err := app.CloseExpiredTicketTypes.Execute(ctx)
+				if err != nil {
+					log.Error("sale-window sweep failed", "error", err)
+					continue
+				}
+				if n > 0 {
+					log.Info("sale-window sweep", "closed", n)
+				}
+			}
+		}
+	}()
 
 	server := grpc.NewServer(
 		grpc.ChainUnaryInterceptor(

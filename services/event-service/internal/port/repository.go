@@ -5,6 +5,7 @@ package port
 
 import (
 	"context"
+	"time"
 
 	"github.com/eventhub-id/eventhub-backend/services/event-service/internal/domain"
 )
@@ -28,4 +29,14 @@ type EventRepository interface {
 	ReserveQuota(ctx context.Context, ticketTypeID domain.TicketTypeID, qty int) (bool, error)
 	// ReleaseQuota reverses a reservation — called on order expiry/cancellation.
 	ReleaseQuota(ctx context.Context, ticketTypeID domain.TicketTypeID, qty int) error
+
+	// UpdateFeeBearer implements FR-ORG-012's standalone setter.
+	UpdateFeeBearer(ctx context.Context, id domain.EventID, bearer domain.FeeBearer, now time.Time) error
+	// FindPublished implements FR-TKT-001's public browse — the one read
+	// path in this service intentionally not org-scoped. from/to are nil
+	// when unfiltered.
+	FindPublished(ctx context.Context, category string, from, to *time.Time, page, perPage int) ([]*domain.Event, int64, error)
+	// DeactivateExpiredTicketTypes implements FR-TKT-006's proactive
+	// sale-window close-out sweep — returns the count deactivated.
+	DeactivateExpiredTicketTypes(ctx context.Context) (int64, error)
 }

@@ -35,8 +35,8 @@ type FeeBreakdown struct {
 
 // FeeCalculator is a pure function per 05-domain-driven-design.md §4:
 // (GrossAmount, FeeBearer) -> FeeBreakdown, ceil-rounding per BR-PAY-003.
-// event-service's PaymentConfig (and its fee_bearer setting) isn't built
-// yet, so every call site in this pass uses FeeBearerBuyer.
+// InitiatePaymentUseCase resolves the bearer per-event via event-service's
+// FeeBearer field (FR-ORG-012), falling back to FeeBearerBuyer.
 type FeeCalculator struct{}
 
 func (FeeCalculator) Calculate(subtotal Money, method PaymentMethod, bearer FeeBearer) FeeBreakdown {

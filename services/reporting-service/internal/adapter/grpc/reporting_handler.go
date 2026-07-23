@@ -40,6 +40,7 @@ func (h *ReportingHandler) GetPlatformStats(ctx context.Context, req *reportingv
 		GmvIdr:               stats.GMVIDR,
 		ActiveOrganizerCount: int32(stats.ActiveOrganizerCount),
 		EventCount:           int32(stats.EventCount),
+		RefundRate:           stats.RefundRate,
 	}, nil
 }
 
@@ -52,6 +53,8 @@ func toProtoEventReport(r *domain.EventReport) *reportingv1.EventReportResponse 
 		GatewayFeeIdr:   r.Stats.GatewayFee,
 		RevenueNetIdr:   r.Stats.RevenueNet,
 		CheckinCount:    int32(r.Stats.CheckinCount),
+		RefundTotalIdr:  r.Stats.RefundTotal,
+		PayoutStatus:    r.Stats.PayoutStatus,
 	}
 	for _, t := range r.ByTicketType {
 		resp.ByTicketType = append(resp.ByTicketType, &reportingv1.TicketTypeSales{

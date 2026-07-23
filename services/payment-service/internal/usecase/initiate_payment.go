@@ -11,12 +11,13 @@ import (
 type InitiatePaymentUseCase struct {
 	payments port.PaymentRepository
 	orders   port.OrderServiceClient
+	events   port.EventServiceClient
 	gateway  port.PaymentGatewayClient
 	clock    port.Clock
 }
 
-func NewInitiatePaymentUseCase(payments port.PaymentRepository, orders port.OrderServiceClient, gateway port.PaymentGatewayClient, clock port.Clock) *InitiatePaymentUseCase {
-	return &InitiatePaymentUseCase{payments: payments, orders: orders, gateway: gateway, clock: clock}
+func NewInitiatePaymentUseCase(payments port.PaymentRepository, orders port.OrderServiceClient, events port.EventServiceClient, gateway port.PaymentGatewayClient, clock port.Clock) *InitiatePaymentUseCase {
+	return &InitiatePaymentUseCase{payments: payments, orders: orders, events: events, gateway: gateway, clock: clock}
 }
 
 type InitiatePaymentInput struct {
@@ -62,7 +63,18 @@ func (uc *InitiatePaymentUseCase) Execute(ctx context.Context, in InitiatePaymen
 	if err != nil {
 		return nil, err
 	}
-	fees := (domain.FeeCalculator{}).Calculate(subtotal, method, domain.FeeBearerBuyer)
+	// FR-ORG-012: fee bearer is per-event configurable via event-service's
+	// SetFeeBearer, defaulting to BUYER (event-service's own default for
+	// every event that never called it) if the read fails or returns an
+	// unrecognized value — never silently 500 InitiatePayment over a
+	// non-critical cross-service read.
+	bearer := domain.FeeBearerBuyer
+	if eventInfo, err := uc.events.GetEvent(ctx, orderInfo.EventID); err == nil {
+		if fb := domain.FeeBearer(eventInfo.FeeBearer); fb == domain.FeeBearerBuyer || fb == domain.FeeBearerOrganizer {
+			bearer = fb
+		}
+	}
+	fees := (domain.FeeCalculator{}).Calculate(subtotal, method, bearer)
 
 	var instructions domain.GatewayInstructions
 	if method == domain.MethodBankTransfer {

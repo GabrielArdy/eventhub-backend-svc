@@ -26,6 +26,10 @@ type StatsRepository interface {
 	RecordTicketIssued(ctx context.Context, eventID, ticketTypeID string) error
 	// RecordCheckIn is called on CheckInRecorded — increments checkin_count.
 	RecordCheckIn(ctx context.Context, eventID string) error
+	// RecordRefund is called on RefundCompleted (FR-RPT-001).
+	RecordRefund(ctx context.Context, eventID string, amountIDR int64) error
+	// SetPayoutStatus is called on PayoutFinalized (FR-RPT-001).
+	SetPayoutStatus(ctx context.Context, eventID, status string) error
 
 	// GetEventReport returns pkg/errors.ErrNotFound if the event has no
 	// EventStats row yet (EventPublished not yet consumed).

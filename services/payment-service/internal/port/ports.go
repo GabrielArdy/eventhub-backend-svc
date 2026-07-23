@@ -41,6 +41,26 @@ type OrderServiceClient interface {
 	RefundOrder(ctx context.Context, orderID string) error
 }
 
+// EventInfo is the subset of event-service's Event this service needs —
+// EndAt anchors the D+7 payout sweep (FR-PAY-007), FeeBearer decides who
+// pays the platform/gateway fee on a new payment (FR-ORG-012). Built once
+// (for EndAt) and reused for FeeBearer too, rather than adding a second
+// client — same RPC (GetPublicEvent), same message, different fields.
+type EventInfo struct {
+	Status    string
+	OrgID     string
+	EndAt     time.Time
+	FeeBearer string
+}
+
+// EventServiceClient crosses the Payments / Event-Management
+// bounded-context boundary via gRPC (05-domain-driven-design.md §6
+// Conformist pattern) — the same GetPublicEvent M2M RPC
+// ticketing-service already calls, no ownership check.
+type EventServiceClient interface {
+	GetEvent(ctx context.Context, eventID string) (*EventInfo, error)
+}
+
 // PaymentGatewayClient abstracts Midtrans/Xendit — PaymentGatewayPolicy's
 // choice between them (circuit-breaker-driven per
 // 05-domain-driven-design.md §4) is out of this pass's scope; the only

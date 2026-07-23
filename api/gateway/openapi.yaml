@@ -266,6 +266,24 @@ components:
         layout:
           allOf: [{ $ref: '#/components/schemas/EventLayoutObject' }]
         created_at: { type: string, format: date-time }
+        fee_bearer: { type: string, enum: [BUYER, ORGANIZER] }
+
+    SetFeeBearerRequest:
+      type: object
+      required: [fee_bearer]
+      additionalProperties: false
+      properties:
+        fee_bearer: { type: string, enum: [BUYER, ORGANIZER] }
+
+    SetFeeBearerResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            set: { type: boolean }
 
     CreateEventRequest:
       type: object
@@ -625,6 +643,8 @@ components:
         daily_sales:
           type: array
           items: { $ref: '#/components/schemas/DailySalesObject' }
+        refund_total_idr: { type: integer, format: int64 }
+        payout_status: { type: string, enum: [PENDING, PAID, FORFEITED] }
 
     EventReportResponse:
       type: object
@@ -639,6 +659,7 @@ components:
         gmv_idr: { type: integer, format: int64 }
         active_organizer_count: { type: integer }
         event_count: { type: integer }
+        refund_rate: { type: number, format: double }
 
     PlatformStatsResponse:
       type: object
@@ -646,6 +667,40 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: '#/components/schemas/PlatformStatsObject' }
+
+    PayoutObject:
+      type: object
+      properties:
+        id: { type: string }
+        event_id: { type: string }
+        org_id: { type: string }
+        amount_idr: { type: integer, format: int64 }
+        status: { type: string, enum: [PENDING, PAID, FORFEITED] }
+        scheduled_at: { type: string, format: date-time }
+        paid_at: { type: string, format: date-time, nullable: true }
+
+    PayoutResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: '#/components/schemas/PayoutObject' }
+
+    ListPayoutsResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            payouts:
+              type: array
+              items: { $ref: '#/components/schemas/PayoutObject' }
+            page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer, format: int64 }
+            total_pages: { type: integer }
 
 paths:
   /auth/register:
@@ -972,6 +1027,34 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
 
+  /events:
+    get:
+      operationId: listPublishedEvents
+      security: []
+      description: FR-TKT-001 — public browse/search over every PUBLISHED event, no auth required.
+      parameters:
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          schema: { type: string, format: date-time }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Published events matching the filter
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventListResponse' }
+
   /organizer/events:
     post:
       operationId: createEvent
@@ -1100,6 +1183,48 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         "409":
           description: Edit locked within 6 hours of start_at (FR-ORG-007, BR-ORG-001)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/events/{id}/fee-bearer:
+    put:
+      operationId: setFeeBearer
+      security: [{ bearerAuth: [] }]
+      description: FR-ORG-012 — who pays the platform/gateway fee on this event's payments. Not subject to the 6h edit-lock window.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetFeeBearerRequest' }
+      responses:
+        "200":
+          description: Fee bearer set
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SetFeeBearerResponse' }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the owning organizer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Event not found
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -1327,6 +1452,38 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/TicketResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the ticket's owner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Ticket not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /tickets/me/{id}/pdf:
+    get:
+      operationId: getTicketPdf
+      security: [{ bearerAuth: [] }]
+      description: FR-TKT-008 — downloadable PDF with the ticket's QR code, event, and buyer details.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: PDF ticket
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
         "401":
           description: Missing or invalid token
           content:
@@ -1586,6 +1743,62 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         "404":
           description: No stats recorded for this event yet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/events/{id}/payout:
+    get:
+      operationId: getPayout
+      security: [{ bearerAuth: [] }]
+      description: FR-PAY-007/FR-ADM-003 — this event's payout status/amount.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Payout
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayoutResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the owning organizer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: No payout recorded for this event yet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/payouts:
+    get:
+      operationId: listPayouts
+      security: [{ bearerAuth: [] }]
+      description: FR-PAY-009 — every payout for the caller's own organization.
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Payouts
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListPayoutsResponse' }
+        "401":
+          description: Missing or invalid token
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }

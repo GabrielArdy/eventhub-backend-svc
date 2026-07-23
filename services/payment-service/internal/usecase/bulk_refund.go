@@ -15,20 +15,22 @@ import (
 // each payment's refund is independent and the failure is already
 // recorded as a rejected Refund row by refundPayment.
 //
-// FR-ORG-008's payout-forfeit half is a no-op here — no Payout aggregate
-// exists yet (FR-ADM-003, deferred in PROGRESS.md), so there is nothing to
-// forfeit; this only handles the refund side.
+// FR-ORG-008's payout-forfeit half calls PayoutRepository.UpsertForfeited
+// after the refund fan-out — org_id is resolved via events.GetEvent since
+// Payment itself carries only EventID, not OrgID.
 type BulkRefundUseCase struct {
 	payments port.PaymentRepository
 	refunds  port.RefundRepository
 	orders   port.OrderServiceClient
 	gateway  port.PaymentGatewayClient
+	events   port.EventServiceClient
+	payouts  port.PayoutRepository
 	pub      port.EventPublisher
 	clock    port.Clock
 }
 
-func NewBulkRefundUseCase(payments port.PaymentRepository, refunds port.RefundRepository, orders port.OrderServiceClient, gateway port.PaymentGatewayClient, pub port.EventPublisher, clock port.Clock) *BulkRefundUseCase {
-	return &BulkRefundUseCase{payments: payments, refunds: refunds, orders: orders, gateway: gateway, pub: pub, clock: clock}
+func NewBulkRefundUseCase(payments port.PaymentRepository, refunds port.RefundRepository, orders port.OrderServiceClient, gateway port.PaymentGatewayClient, events port.EventServiceClient, payouts port.PayoutRepository, pub port.EventPublisher, clock port.Clock) *BulkRefundUseCase {
+	return &BulkRefundUseCase{payments: payments, refunds: refunds, orders: orders, gateway: gateway, events: events, payouts: payouts, pub: pub, clock: clock}
 }
 
 func (uc *BulkRefundUseCase) Execute(ctx context.Context, eventID, reason string) error {
@@ -39,6 +41,11 @@ func (uc *BulkRefundUseCase) Execute(ctx context.Context, eventID, reason string
 	deps := refundDeps{payments: uc.payments, refunds: uc.refunds, orders: uc.orders, gateway: uc.gateway, pub: uc.pub, clock: uc.clock}
 	for _, p := range payments {
 		_, _ = refundPayment(ctx, deps, p, domain.RefundTriggerOrganizerCancellation, reason)
+	}
+	if info, err := uc.events.GetEvent(ctx, eventID); err == nil {
+		if err := uc.payouts.UpsertForfeited(ctx, eventID, info.OrgID); err == nil {
+			_ = uc.pub.Publish(ctx, domain.PayoutFinalized{EventID: eventID, Status: string(domain.PayoutStatusForfeited)})
+		}
 	}
 	return nil
 }

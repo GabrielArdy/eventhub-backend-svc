@@ -3,13 +3,14 @@ syntax = "proto3";
 package eventhub.payment.v1;
 
 import "google/protobuf/timestamp.proto";
+import "eventhub/common/v1/money.proto";
 
 option go_package = "github.com/eventhub-id/eventhub-backend/proto/eventhub/payment/v1;paymentv1";
 
-// PaymentService implements the Payments bounded context's initiation and
-// webhook-reconciliation slice (05-domain-driven-design.md §3.4).
-// Refunds, payouts, and ticket/QR issuance are out of this pass's scope —
-// see the deferred-work note in payment.proto's companion usecases.
+// PaymentService implements the Payments bounded context's initiation,
+// webhook-reconciliation, refund, and payout slices
+// (05-domain-driven-design.md §3.4). Ticket/QR issuance stays out of this
+// service's bounded context.
 service PaymentService {
   // InitiatePayment implements FR-PAY-001: creates a WAITING_PAYMENT
   // Payment for a PENDING_PAYMENT order and returns gateway instructions
@@ -34,6 +35,15 @@ service PaymentService {
   // step; this pass auto-approves any request that passes validation,
   // documented simplification, see RequestRefundUseCase).
   rpc RequestRefund(RequestRefundRequest) returns (RefundResponse);
+
+  // GetPayout implements FR-PAY-007/FR-ADM-003 — organizer-scoped (org_id
+  // ownership, mirroring GetEventReport's pattern), not admin-only. The
+  // Must-requirement is that the Payout entity exists and forfeiture
+  // works, not a hold/release admin action; that's a small additive
+  // follow-up if wanted later.
+  rpc GetPayout(GetPayoutRequest) returns (PayoutResponse);
+
+  rpc ListPayouts(ListPayoutsRequest) returns (ListPayoutsResponse);
 }
 
 message InitiatePaymentRequest {
@@ -64,8 +74,11 @@ message PaymentResponse {
 }
 
 message ProcessWebhookRequest {
-  string gateway = 1;   // midtrans | xendit (mocked — see MockGatewayClient)
-  string signature = 2; // X-Callback-Token header value
+  string gateway = 1;   // midtrans
+  string signature = 2; // unused for Midtrans — its signature_key travels
+                        // inside raw_body itself, not a header; kept for
+                        // wire compatibility with a future second gateway
+                        // that does sign via header (Xendit's X-CALLBACK-TOKEN).
   bytes raw_body = 3;
 }
 
@@ -82,4 +95,29 @@ message RequestRefundRequest {
 message RefundResponse {
   string refund_id = 1;
   string status = 2; // COMPLETED | REJECTED
+}
+
+message GetPayoutRequest {
+  string event_id = 1;
+  string org_id = 2;
+}
+
+message ListPayoutsRequest {
+  string org_id = 1;
+  eventhub.common.v1.PageRequest page = 2;
+}
+
+message PayoutResponse {
+  string id = 1;
+  string event_id = 2;
+  string org_id = 3;
+  int64 amount_idr = 4;
+  string status = 5; // PENDING | PAID | FORFEITED
+  google.protobuf.Timestamp scheduled_at = 6;
+  google.protobuf.Timestamp paid_at = 7;
+}
+
+message ListPayoutsResponse {
+  repeated PayoutResponse payouts = 1;
+  eventhub.common.v1.PageResponse page = 2;
 }

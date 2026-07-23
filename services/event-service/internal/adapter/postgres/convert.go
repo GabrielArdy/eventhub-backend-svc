@@ -52,6 +52,7 @@ func toInsertEventParams(e *domain.Event) sqlc.InsertEventParams {
 		VenueOnlineUrl: e.Venue.OnlineURL,
 		MaxCapacity:    int32(e.MaxCapacity),
 		Status:         sqlc.EventStatus(e.Status),
+		FeeBearer:      sqlc.FeeBearer(e.FeeBearer),
 		CreatedAt:      toPgTimestamptz(e.CreatedAt),
 		UpdatedAt:      toPgTimestamptz(e.UpdatedAt),
 	}
@@ -94,6 +95,7 @@ func toDomainEvent(row sqlc.Event) *domain.Event {
 		MaxCapacity:  int(row.MaxCapacity),
 		Status:       domain.EventStatus(row.Status),
 		CancelReason: row.CancelReason,
+		FeeBearer:    domain.FeeBearer(row.FeeBearer),
 		CreatedAt:    fromPgTimestamptz(row.CreatedAt),
 		UpdatedAt:    fromPgTimestamptz(row.UpdatedAt),
 	}

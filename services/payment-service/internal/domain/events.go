@@ -56,3 +56,15 @@ type RefundCompleted struct {
 }
 
 func (RefundCompleted) EventType() string { return "RefundCompleted" }
+
+// PayoutFinalized is consumed by reporting-service to populate
+// EventReportResponse.payout_status (FR-RPT-001) without a synchronous
+// cross-service call at report-read time — fired whenever a Payout row
+// reaches a terminal state (PAID by the D+7 sweep, or FORFEITED on event
+// cancellation).
+type PayoutFinalized struct {
+	EventID string
+	Status  string // PAID | FORFEITED
+}
+
+func (PayoutFinalized) EventType() string { return "PayoutFinalized" }

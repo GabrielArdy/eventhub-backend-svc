@@ -23,3 +23,9 @@ LIMIT sqlc.arg(row_limit)::int;
 
 -- name: ListPaidPaymentsByEventID :many
 SELECT * FROM payments WHERE event_id = $1 AND status = 'PAID';
+
+-- name: SumNetAmountByEventID :one
+-- Feeds the D+7 payout sweep (payout_sweep.go) — summing only still-PAID
+-- payments nets out refunds for free, since MarkRefunded already
+-- transitions a refunded payment out of PAID.
+SELECT COALESCE(SUM(total_idr), 0)::bigint FROM payments WHERE event_id = $1 AND status = 'PAID';

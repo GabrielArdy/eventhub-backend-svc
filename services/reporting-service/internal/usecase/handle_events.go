@@ -75,3 +75,27 @@ type CheckInRecordedPayload struct {
 func (h *EventHandlers) HandleCheckInRecorded(ctx context.Context, p CheckInRecordedPayload) error {
 	return h.stats.RecordCheckIn(ctx, p.EventID)
 }
+
+// RefundCompletedPayload mirrors payment-service's RefundCompleted event.
+type RefundCompletedPayload struct {
+	PaymentID string
+	OrderID   string
+	EventID   string
+	UserID    string
+	AmountIDR int64
+	Reason    string
+}
+
+func (h *EventHandlers) HandleRefundCompleted(ctx context.Context, p RefundCompletedPayload) error {
+	return h.stats.RecordRefund(ctx, p.EventID, p.AmountIDR)
+}
+
+// PayoutFinalizedPayload mirrors payment-service's PayoutFinalized event.
+type PayoutFinalizedPayload struct {
+	EventID string
+	Status  string
+}
+
+func (h *EventHandlers) HandlePayoutFinalized(ctx context.Context, p PayoutFinalizedPayload) error {
+	return h.stats.SetPayoutStatus(ctx, p.EventID, p.Status)
+}

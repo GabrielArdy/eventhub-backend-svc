@@ -22,6 +22,11 @@ import (
 // described in 11-payment-module.md §4 (no job queue in this stack).
 const expirySweepInterval = 30 * time.Second
 
+// payoutSweepInterval is FR-PAY-007's D+7 automation — a daily-granularity
+// job, so hourly polling is more than sufficient (same durable-fallback
+// idiom as expirySweepInterval, no job queue in this stack).
+const payoutSweepInterval = 1 * time.Hour
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -57,6 +62,26 @@ func main() {
 				}
 				if n > 0 {
 					log.Info("payment expiry sweep", "expired", n)
+				}
+			}
+		}
+	}()
+
+	go func() {
+		ticker := time.NewTicker(payoutSweepInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				n, err := app.PayoutSweep.Execute(ctx)
+				if err != nil {
+					log.Error("payout sweep failed", "error", err)
+					continue
+				}
+				if n > 0 {
+					log.Info("payout sweep", "paid_out", n)
 				}
 			}
 		}

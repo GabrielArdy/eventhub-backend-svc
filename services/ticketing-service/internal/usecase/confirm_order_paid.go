@@ -53,6 +53,7 @@ func (uc *ConfirmOrderPaidUseCase) Execute(ctx context.Context, orderID string) 
 		if err := uc.seats.MarkSeatSold(ctx, domain.SeatID(*item.SeatID)); err != nil {
 			return err
 		}
+		_ = uc.pub.Publish(ctx, domain.SeatMarkedSold{EventID: order.EventID, SeatID: *item.SeatID, OrderID: string(order.ID)})
 	}
 
 	tickets := buildTickets(order, now, uc.qrSigner)

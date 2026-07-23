@@ -57,6 +57,9 @@ func (h *ReportingHandler) GetEventReport(ctx context.Context, request generated
 	out.Data.GatewayFeeIdr = int64Ptr(resp.GetGatewayFeeIdr())
 	out.Data.RevenueNetIdr = int64Ptr(resp.GetRevenueNetIdr())
 	out.Data.CheckinCount = intPtr(int(resp.GetCheckinCount()))
+	out.Data.RefundTotalIdr = int64Ptr(resp.GetRefundTotalIdr())
+	payoutStatus := generated.EventReportObjectPayoutStatus(resp.GetPayoutStatus())
+	out.Data.PayoutStatus = &payoutStatus
 	byType := make([]generated.TicketTypeSalesObject, 0, len(resp.GetByTicketType()))
 	for _, t := range resp.GetByTicketType() {
 		byType = append(byType, generated.TicketTypeSalesObject{

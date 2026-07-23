@@ -7,6 +7,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 
+	commonv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/common/v1"
 	paymentv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/payment/v1"
 
 	generated "github.com/eventhub-id/eventhub-backend/apps/gateway/generated/openapi"
@@ -112,6 +113,70 @@ func (h *PaymentHandler) ProcessWebhook(ctx context.Context, request generated.P
 	ok := resp.GetOk()
 	out.Data.Ok = &ok
 	return out, nil
+}
+
+func (h *PaymentHandler) GetPayout(ctx context.Context, request generated.GetPayoutRequestObject) (generated.GetPayoutResponseObject, error) {
+	resp, err := h.payments.GetPayout(ctx, &paymentv1.GetPayoutRequest{EventId: request.Id, OrgId: orgIDFromReqCtx(ctx)})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		switch apiErr.HTTPStatus {
+		case http.StatusNotFound:
+			return generated.GetPayout404JSONResponse(errorBody(apiErr)), nil
+		case http.StatusForbidden:
+			return generated.GetPayout403JSONResponse(errorBody(apiErr)), nil
+		default:
+			return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+		}
+	}
+	return generated.GetPayout200JSONResponse(toPayoutResponse(resp)), nil
+}
+
+func (h *PaymentHandler) ListPayouts(ctx context.Context, request generated.ListPayoutsRequestObject) (generated.ListPayoutsResponseObject, error) {
+	page := int32(1)
+	if request.Params.Page != nil {
+		page = int32(*request.Params.Page)
+	}
+	perPage := int32(20)
+	if request.Params.PerPage != nil {
+		perPage = int32(*request.Params.PerPage)
+	}
+	resp, err := h.payments.ListPayouts(ctx, &paymentv1.ListPayoutsRequest{
+		OrgId: orgIDFromReqCtx(ctx),
+		Page:  &commonv1.PageRequest{Page: page, PerPage: perPage},
+	})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.ListPayouts200JSONResponse{Success: true}
+	payouts := make([]generated.PayoutObject, 0, len(resp.GetPayouts()))
+	for _, p := range resp.GetPayouts() {
+		payouts = append(payouts, toPayoutResponse(p).Data)
+	}
+	out.Data.Payouts = &payouts
+	out.Data.Page = intPtr(int(resp.GetPage().GetPage()))
+	out.Data.PerPage = intPtr(int(resp.GetPage().GetPerPage()))
+	out.Data.Total = int64Ptr(resp.GetPage().GetTotal())
+	out.Data.TotalPages = intPtr(int(resp.GetPage().GetTotalPages()))
+	return out, nil
+}
+
+func toPayoutResponse(p *paymentv1.PayoutResponse) generated.PayoutResponse {
+	status := generated.PayoutObjectStatus(p.GetStatus())
+	scheduledAt := p.GetScheduledAt().AsTime()
+	obj := generated.PayoutObject{
+		Id:          strPtr(p.GetId()),
+		EventId:     strPtr(p.GetEventId()),
+		OrgId:       strPtr(p.GetOrgId()),
+		AmountIdr:   int64Ptr(p.GetAmountIdr()),
+		Status:      &status,
+		ScheduledAt: &scheduledAt,
+	}
+	if p.GetPaidAt() != nil {
+		paidAt := p.GetPaidAt().AsTime()
+		obj.PaidAt = &paidAt
+	}
+	return generated.PayoutResponse{Success: true, Data: obj}
 }
 
 func toPaymentObject(p *paymentv1.PaymentResponse) generated.PaymentObject {

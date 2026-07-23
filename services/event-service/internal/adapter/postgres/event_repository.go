@@ -3,8 +3,10 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	apperrors "github.com/eventhub-id/eventhub-backend/pkg/errors"
@@ -134,6 +136,58 @@ func (r *EventRepository) ReleaseQuota(ctx context.Context, ticketTypeID domain.
 		ID:  uuidToPg(string(ticketTypeID)),
 		Qty: int32(qty),
 	})
+}
+
+func (r *EventRepository) UpdateFeeBearer(ctx context.Context, id domain.EventID, bearer domain.FeeBearer, now time.Time) error {
+	return r.queries.UpdateEventFeeBearer(ctx, sqlc.UpdateEventFeeBearerParams{
+		ID:        uuidToPg(string(id)),
+		FeeBearer: sqlc.FeeBearer(bearer),
+		UpdatedAt: toPgTimestamptz(now),
+	})
+}
+
+func optionalPgTimestamptz(t *time.Time) pgtype.Timestamptz {
+	if t == nil {
+		return pgtype.Timestamptz{}
+	}
+	return toPgTimestamptz(*t)
+}
+
+func (r *EventRepository) FindPublished(ctx context.Context, category string, from, to *time.Time, page, perPage int) ([]*domain.Event, int64, error) {
+	var categoryArg *string
+	if category != "" {
+		categoryArg = &category
+	}
+	fromArg := optionalPgTimestamptz(from)
+	toArg := optionalPgTimestamptz(to)
+
+	rows, err := r.queries.ListPublishedEvents(ctx, sqlc.ListPublishedEventsParams{
+		Limit:    int32(perPage),
+		Offset:   int32((page - 1) * perPage),
+		Category: categoryArg,
+		FromAt:   fromArg,
+		ToAt:     toArg,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := r.queries.CountPublishedEvents(ctx, sqlc.CountPublishedEventsParams{
+		Category: categoryArg,
+		FromAt:   fromArg,
+		ToAt:     toArg,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	events := make([]*domain.Event, 0, len(rows))
+	for _, row := range rows {
+		events = append(events, toDomainEvent(row))
+	}
+	return events, total, nil
+}
+
+func (r *EventRepository) DeactivateExpiredTicketTypes(ctx context.Context) (int64, error) {
+	return r.queries.DeactivateExpiredTicketTypes(ctx)
 }
 
 func (r *EventRepository) FindByOrgID(ctx context.Context, orgID string, page, perPage int) ([]*domain.Event, int64, error) {

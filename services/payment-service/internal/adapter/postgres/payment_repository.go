@@ -105,3 +105,7 @@ func (r *PaymentRepository) FindPaidByEventID(ctx context.Context, eventID strin
 	}
 	return payments, nil
 }
+
+func (r *PaymentRepository) SumNetAmountByEventID(ctx context.Context, eventID string) (int64, error) {
+	return r.queries.SumNetAmountByEventID(ctx, eventID)
+}

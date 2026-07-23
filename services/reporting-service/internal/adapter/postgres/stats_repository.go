@@ -64,6 +64,14 @@ func (r *StatsRepository) RecordCheckIn(ctx context.Context, eventID string) err
 	return r.queries.IncrementCheckinCount(ctx, eventID)
 }
 
+func (r *StatsRepository) RecordRefund(ctx context.Context, eventID string, amountIDR int64) error {
+	return r.queries.IncrementRefundTotal(ctx, sqlc.IncrementRefundTotalParams{EventID: eventID, RefundTotalIdr: amountIDR})
+}
+
+func (r *StatsRepository) SetPayoutStatus(ctx context.Context, eventID, status string) error {
+	return r.queries.SetPayoutStatus(ctx, sqlc.SetPayoutStatusParams{EventID: eventID, PayoutStatus: status})
+}
+
 func (r *StatsRepository) GetEventReport(ctx context.Context, eventID string) (*domain.EventReport, error) {
 	row, err := r.queries.GetEventStatsByEventID(ctx, eventID)
 	if err != nil {
@@ -105,6 +113,8 @@ func (r *StatsRepository) GetEventReport(ctx context.Context, eventID string) (*
 			GatewayFee:   row.GatewayFeeIdr,
 			RevenueNet:   row.RevenueNetIdr,
 			CheckinCount: int(row.CheckinCount),
+			RefundTotal:  row.RefundTotalIdr,
+			PayoutStatus: row.PayoutStatus,
 		},
 		ByTicketType: byType,
 		DailySales:   daily,
@@ -120,5 +130,6 @@ func (r *StatsRepository) GetPlatformStats(ctx context.Context) (*domain.Platfor
 		GMVIDR:               row.GmvIdr,
 		ActiveOrganizerCount: int(row.ActiveOrganizerCount),
 		EventCount:           int(row.EventCount),
+		RefundRate:           row.RefundRate,
 	}, nil
 }

@@ -125,6 +125,10 @@ func (uc *CreateOrderUseCase) Execute(ctx context.Context, in CreateOrderInput) 
 		if err := uc.seatLocker.LockSeats(ctx, string(orderID), seatIDs); err != nil {
 			return nil, err
 		}
+		expiresAt := now.Add(domain.SeatLockDuration)
+		for _, id := range seatIDs {
+			_ = uc.pub.Publish(ctx, domain.SeatLockPlaced{EventID: in.EventID, SeatID: string(id), OrderID: string(orderID), ExpiresAt: expiresAt})
+		}
 	} else {
 		reserved := make([]CreateOrderItemInput, 0, len(in.Items))
 		for _, item := range in.Items {

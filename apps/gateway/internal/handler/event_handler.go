@@ -249,6 +249,75 @@ func (h *EventHandler) AddTicketType(ctx context.Context, request generated.AddT
 	return generated.AddTicketType201JSONResponse{Success: true, Data: toTicketTypeObject(resp.TicketType)}, nil
 }
 
+func (h *EventHandler) SetFeeBearer(ctx context.Context, request generated.SetFeeBearerRequestObject) (generated.SetFeeBearerResponseObject, error) {
+	_, err := h.events.SetFeeBearer(ctx, &eventv1.SetFeeBearerRequest{
+		EventId:   request.Id,
+		OrgId:     orgIDFromCtx(ctx),
+		FeeBearer: string(request.Body.FeeBearer),
+	})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		switch apiErr.HTTPStatus {
+		case http.StatusBadRequest:
+			return generated.SetFeeBearer400JSONResponse(errorBody(apiErr)), nil
+		case http.StatusNotFound:
+			return generated.SetFeeBearer404JSONResponse(errorBody(apiErr)), nil
+		case http.StatusForbidden:
+			return generated.SetFeeBearer403JSONResponse(errorBody(apiErr)), nil
+		default:
+			return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+		}
+	}
+	set := true
+	out := generated.SetFeeBearer200JSONResponse{Success: true}
+	out.Data.Set = &set
+	return out, nil
+}
+
+func (h *EventHandler) ListPublishedEvents(ctx context.Context, request generated.ListPublishedEventsRequestObject) (generated.ListPublishedEventsResponseObject, error) {
+	page, perPage := 1, 20
+	if request.Params.Page != nil {
+		page = *request.Params.Page
+	}
+	if request.Params.PerPage != nil {
+		perPage = *request.Params.PerPage
+	}
+	req := &eventv1.ListPublishedEventsRequest{
+		Page: &commonv1.PageRequest{Page: int32(page), PerPage: int32(perPage)},
+	}
+	if request.Params.Category != nil {
+		req.Category = *request.Params.Category
+	}
+	if request.Params.From != nil {
+		req.From = timestampFromTime(*request.Params.From)
+	}
+	if request.Params.To != nil {
+		req.To = timestampFromTime(*request.Params.To)
+	}
+	resp, err := h.events.ListPublishedEvents(ctx, req)
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.ListPublishedEvents200JSONResponse{Success: true}
+	events := make([]generated.EventObject, 0, len(resp.Events))
+	for _, e := range resp.Events {
+		events = append(events, toEventObject(e))
+	}
+	out.Data.Events = &events
+	if resp.Page != nil {
+		p := int(resp.Page.Page)
+		pp := int(resp.Page.PerPage)
+		total := resp.Page.Total
+		tp := int(resp.Page.TotalPages)
+		out.Data.Page = &p
+		out.Data.PerPage = &pp
+		out.Data.Total = &total
+		out.Data.TotalPages = &tp
+	}
+	return out, nil
+}
+
 func (h *EventHandler) UpdateTicketType(ctx context.Context, request generated.UpdateTicketTypeRequestObject) (generated.UpdateTicketTypeResponseObject, error) {
 	body := request.Body
 	_, err := h.events.UpdateTicketType(ctx, &eventv1.UpdateTicketTypeRequest{
@@ -313,6 +382,9 @@ func toEventObject(e *eventv1.Event) generated.EventObject {
 		Status:         &status,
 		CancelReason:   strPtr(e.GetCancelReason()),
 		CreatedAt:      &createdAt,
+	}
+	if fb := generated.EventObjectFeeBearer(e.GetFeeBearer()); fb != "" {
+		obj.FeeBearer = &fb
 	}
 	ticketTypes := make([]generated.TicketTypeObject, 0, len(e.GetTicketTypes()))
 	for _, tt := range e.GetTicketTypes() {

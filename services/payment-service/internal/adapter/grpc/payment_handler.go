@@ -8,6 +8,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	commonv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/common/v1"
+
 	apperrors "github.com/eventhub-id/eventhub-backend/pkg/errors"
 	paymentv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/payment/v1"
 	"github.com/eventhub-id/eventhub-backend/services/payment-service/internal/domain"
@@ -21,10 +23,12 @@ type PaymentHandler struct {
 	getPayment      *usecase.GetPaymentUseCase
 	processWebhook  *usecase.ProcessWebhookUseCase
 	requestRefund   *usecase.RequestRefundUseCase
+	getPayout       *usecase.GetPayoutUseCase
+	listPayouts     *usecase.ListPayoutsUseCase
 }
 
-func NewPaymentHandler(initiatePayment *usecase.InitiatePaymentUseCase, getPayment *usecase.GetPaymentUseCase, processWebhook *usecase.ProcessWebhookUseCase, requestRefund *usecase.RequestRefundUseCase) *PaymentHandler {
-	return &PaymentHandler{initiatePayment: initiatePayment, getPayment: getPayment, processWebhook: processWebhook, requestRefund: requestRefund}
+func NewPaymentHandler(initiatePayment *usecase.InitiatePaymentUseCase, getPayment *usecase.GetPaymentUseCase, processWebhook *usecase.ProcessWebhookUseCase, requestRefund *usecase.RequestRefundUseCase, getPayout *usecase.GetPayoutUseCase, listPayouts *usecase.ListPayoutsUseCase) *PaymentHandler {
+	return &PaymentHandler{initiatePayment: initiatePayment, getPayment: getPayment, processWebhook: processWebhook, requestRefund: requestRefund, getPayout: getPayout, listPayouts: listPayouts}
 }
 
 func (h *PaymentHandler) InitiatePayment(ctx context.Context, req *paymentv1.InitiatePaymentRequest) (*paymentv1.PaymentResponse, error) {
@@ -65,6 +69,53 @@ func (h *PaymentHandler) RequestRefund(ctx context.Context, req *paymentv1.Reque
 		return nil, apperrors.ToGRPCStatus(err)
 	}
 	return &paymentv1.RefundResponse{RefundId: string(refund.ID), Status: string(refund.Status)}, nil
+}
+
+func (h *PaymentHandler) GetPayout(ctx context.Context, req *paymentv1.GetPayoutRequest) (*paymentv1.PayoutResponse, error) {
+	payout, err := h.getPayout.Execute(ctx, req.GetEventId(), req.GetOrgId())
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return toProtoPayout(payout), nil
+}
+
+func (h *PaymentHandler) ListPayouts(ctx context.Context, req *paymentv1.ListPayoutsRequest) (*paymentv1.ListPayoutsResponse, error) {
+	payouts, total, err := h.listPayouts.Execute(ctx, req.GetOrgId(), int(req.GetPage().GetPage()), int(req.GetPage().GetPerPage()))
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	resp := make([]*paymentv1.PayoutResponse, 0, len(payouts))
+	for _, p := range payouts {
+		resp = append(resp, toProtoPayout(p))
+	}
+	perPage := req.GetPage().GetPerPage()
+	if perPage <= 0 {
+		perPage = 20
+	}
+	page := req.GetPage().GetPage()
+	if page <= 0 {
+		page = 1
+	}
+	totalPages := int32((total + int64(perPage) - 1) / int64(perPage))
+	return &paymentv1.ListPayoutsResponse{
+		Payouts: resp,
+		Page:    &commonv1.PageResponse{Page: page, PerPage: perPage, Total: total, TotalPages: totalPages},
+	}, nil
+}
+
+func toProtoPayout(p *domain.Payout) *paymentv1.PayoutResponse {
+	resp := &paymentv1.PayoutResponse{
+		Id:          string(p.ID),
+		EventId:     p.EventID,
+		OrgId:       p.OrgID,
+		AmountIdr:   p.AmountIDR,
+		Status:      string(p.Status),
+		ScheduledAt: timestamppb.New(p.ScheduledAt),
+	}
+	if p.PaidAt != nil {
+		resp.PaidAt = timestamppb.New(*p.PaidAt)
+	}
+	return resp
 }
 
 func toProtoPayment(p *domain.Payment) *paymentv1.PaymentResponse {

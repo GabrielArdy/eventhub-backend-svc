@@ -36,6 +36,16 @@ type TicketType struct {
 	UpdatedAt   time.Time
 }
 
+// FeeBearer (FR-ORG-012) decides who pays the platform/gateway fee on
+// this event's payments. Defaults to BUYER, preserving the behavior every
+// event had before this field existed.
+type FeeBearer string
+
+const (
+	FeeBearerBuyer     FeeBearer = "BUYER"
+	FeeBearerOrganizer FeeBearer = "ORGANIZER"
+)
+
 type LayoutType string
 
 const (
@@ -69,6 +79,7 @@ type Event struct {
 	CancelReason string
 	TicketTypes  []TicketType
 	Layout       *EventLayout
+	FeeBearer    FeeBearer
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }
@@ -84,9 +95,19 @@ func NewEvent(orgID, title, description, category string, schedule DateRange, ve
 		Venue:       venue,
 		MaxCapacity: maxCapacity,
 		Status:      StatusDraft,
+		FeeBearer:   FeeBearerBuyer,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
+}
+
+// SetFeeBearer implements FR-ORG-012 — a standalone setter rather than
+// folded into UpdateDetails, since fee-bearer configuration isn't a
+// schedule/venue edit and shouldn't be blocked by CanEdit's 6h edit-lock
+// window.
+func (e *Event) SetFeeBearer(bearer FeeBearer, now time.Time) {
+	e.FeeBearer = bearer
+	e.UpdatedAt = now
 }
 
 // CanEdit enforces BR-ORG-001 via EditLockWindowPolicy.

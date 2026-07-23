@@ -5,6 +5,7 @@ package grpc
 
 import (
 	"context"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -30,6 +31,8 @@ type EventHandler struct {
 	getPublicEvent   *usecase.GetPublicEventUseCase
 	reserveQuota     *usecase.ReserveQuotaUseCase
 	releaseQuota     *usecase.ReleaseQuotaUseCase
+	setFeeBearer     *usecase.SetFeeBearerUseCase
+	listPublished    *usecase.ListPublishedEventsUseCase
 }
 
 func NewEventHandler(
@@ -45,6 +48,8 @@ func NewEventHandler(
 	getPublicEvent *usecase.GetPublicEventUseCase,
 	reserveQuota *usecase.ReserveQuotaUseCase,
 	releaseQuota *usecase.ReleaseQuotaUseCase,
+	setFeeBearer *usecase.SetFeeBearerUseCase,
+	listPublished *usecase.ListPublishedEventsUseCase,
 ) *EventHandler {
 	return &EventHandler{
 		createEvent:      createEvent,
@@ -59,6 +64,8 @@ func NewEventHandler(
 		getPublicEvent:   getPublicEvent,
 		reserveQuota:     reserveQuota,
 		releaseQuota:     releaseQuota,
+		setFeeBearer:     setFeeBearer,
+		listPublished:    listPublished,
 	}
 }
 
@@ -223,6 +230,52 @@ func (h *EventHandler) ReleaseTicketTypeQuota(ctx context.Context, req *eventv1.
 	return &eventv1.ReleaseTicketTypeQuotaResponse{Released: true}, nil
 }
 
+func (h *EventHandler) SetFeeBearer(ctx context.Context, req *eventv1.SetFeeBearerRequest) (*eventv1.SetFeeBearerResponse, error) {
+	if err := h.setFeeBearer.Execute(ctx, req.GetEventId(), req.GetOrgId(), req.GetFeeBearer()); err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.SetFeeBearerResponse{Set: true}, nil
+}
+
+func (h *EventHandler) ListPublishedEvents(ctx context.Context, req *eventv1.ListPublishedEventsRequest) (*eventv1.ListEventsResponse, error) {
+	var from, to *time.Time
+	if req.GetFrom() != nil {
+		t := req.GetFrom().AsTime()
+		from = &t
+	}
+	if req.GetTo() != nil {
+		t := req.GetTo().AsTime()
+		to = &t
+	}
+	out, err := h.listPublished.Execute(ctx, usecase.ListPublishedEventsInput{
+		Category: req.GetCategory(),
+		From:     from,
+		To:       to,
+		Page:     int(req.GetPage().GetPage()),
+		PerPage:  int(req.GetPage().GetPerPage()),
+	})
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	events := make([]*eventv1.Event, 0, len(out.Events))
+	for _, e := range out.Events {
+		events = append(events, toProtoEvent(e))
+	}
+	var totalPages int32
+	if out.PerPage > 0 {
+		totalPages = int32((out.Total + int64(out.PerPage) - 1) / int64(out.PerPage))
+	}
+	return &eventv1.ListEventsResponse{
+		Events: events,
+		Page: &commonv1.PageResponse{
+			Page:       int32(out.Page),
+			PerPage:    int32(out.PerPage),
+			Total:      out.Total,
+			TotalPages: totalPages,
+		},
+	}, nil
+}
+
 func toProtoEvent(e *domain.Event) *eventv1.Event {
 	pe := &eventv1.Event{
 		Id:             string(e.ID),
@@ -239,6 +292,7 @@ func toProtoEvent(e *domain.Event) *eventv1.Event {
 		Status:         string(e.Status),
 		CancelReason:   e.CancelReason,
 		CreatedAt:      timestamppb.New(e.CreatedAt),
+		FeeBearer:      string(e.FeeBearer),
 	}
 	for i := range e.TicketTypes {
 		pe.TicketTypes = append(pe.TicketTypes, toProtoTicketType(&e.TicketTypes[i]))

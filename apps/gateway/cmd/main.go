@@ -23,10 +23,12 @@ import (
 	"github.com/eventhub-id/eventhub-backend/pkg/logger"
 
 	generated "github.com/eventhub-id/eventhub-backend/apps/gateway/generated/openapi"
+	gatewaynats "github.com/eventhub-id/eventhub-backend/apps/gateway/internal/adapter/nats"
 	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/docs"
 	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/grpcclient"
 	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/handler"
 	appmiddleware "github.com/eventhub-id/eventhub-backend/apps/gateway/internal/middleware"
+	gatewayws "github.com/eventhub-id/eventhub-backend/apps/gateway/internal/websocket"
 )
 
 type Config struct {
@@ -39,6 +41,10 @@ type Config struct {
 	ReportingServiceAddr    string `env:"REPORTING_SERVICE_ADDR" envRequired:"true"`
 	NotificationServiceAddr string `env:"NOTIFICATION_SERVICE_ADDR" envRequired:"true"`
 	JWTPublicKeyPEM         string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
+	// NATSURL feeds the WebSocket hub only (internal/websocket) — the
+	// gateway has no domain logic of its own that needs NATS, purely
+	// fan-out to connected clients (FR-ORG-011, FR-SEAT-001/003, FR-ATT-004).
+	NATSURL string `env:"NATS_URL" envDefault:"nats://localhost:4222"`
 	// EnableAPIDocs gates the self-hosted Swagger UI (/docs) and raw spec
 	// (/openapi.yaml) — on by default since this is the public REST
 	// contract anyway (not internal-only), but left as a real toggle for
@@ -128,7 +134,7 @@ func main() {
 		EventHandler:        handler.NewEventHandler(eventClient),
 		OrderHandler:        handler.NewOrderHandler(orderClient),
 		PaymentHandler:      handler.NewPaymentHandler(paymentClient),
-		TicketHandler:       handler.NewTicketHandler(ticketClient),
+		TicketHandler:       handler.NewTicketHandler(ticketClient, orderClient, eventClient, authClient),
 		AttendanceHandler:   handler.NewAttendanceHandler(attendanceClient),
 		ReportingHandler:    handler.NewReportingHandler(reportingClient),
 		NotificationHandler: handler.NewNotificationHandler(notificationClient),
@@ -155,6 +161,24 @@ func main() {
 		docs.Register(e)
 		log.Info("API docs enabled", "path", "/docs")
 	}
+
+	natsClient, err := gatewaynats.Connect(cfg.NATSURL)
+	if err != nil {
+		logger.Fatal(ctx, log, "failed to connect to NATS", "error", err)
+	}
+	hub := gatewayws.NewHub()
+	bridge := gatewayws.NewBridge(hub, natsClient, eventClient, reportingClient)
+	consumeContexts, err := bridge.Start(ctx)
+	if err != nil {
+		logger.Fatal(ctx, log, "failed to start websocket bridge consumers", "error", err)
+	}
+	defer func() {
+		for _, cc := range consumeContexts {
+			cc.Stop()
+		}
+	}()
+	wsHandler := gatewayws.NewHandler(hub, publicKey, eventClient)
+	e.GET("/ws", func(c echo.Context) error { return wsHandler.Serve(c) })
 
 	go func() {
 		log.Info("gateway listening", "port", cfg.HTTPPort)

@@ -28,6 +28,8 @@ const (
 	paymentStreamName       = "PAYMENT"
 	paymentSubject          = "eventhub.payment.>"
 	paymentSucceededSubject = "eventhub.payment.PaymentSucceeded"
+	refundCompletedSubject  = "eventhub.payment.RefundCompleted"
+	payoutFinalizedSubject  = "eventhub.payment.PayoutFinalized"
 
 	ticketingStreamName = "TICKETING"
 	ticketingSubject    = "eventhub.ticketing.>"
@@ -145,4 +147,26 @@ type CheckInRecordedPayload struct {
 
 func (c *Client) StartCheckInRecordedConsumer(ctx context.Context, handle func(context.Context, CheckInRecordedPayload) error) (jetstream.ConsumeContext, error) {
 	return consume(ctx, c.js, attendanceStreamName, checkInRecordedSubject, consumerDurablePrefix+"checkin-recorded", handle)
+}
+
+type RefundCompletedPayload struct {
+	PaymentID string
+	OrderID   string
+	EventID   string
+	UserID    string
+	AmountIDR int64
+	Reason    string
+}
+
+func (c *Client) StartRefundCompletedConsumer(ctx context.Context, handle func(context.Context, RefundCompletedPayload) error) (jetstream.ConsumeContext, error) {
+	return consume(ctx, c.js, paymentStreamName, refundCompletedSubject, consumerDurablePrefix+"refund-completed", handle)
+}
+
+type PayoutFinalizedPayload struct {
+	EventID string
+	Status  string
+}
+
+func (c *Client) StartPayoutFinalizedConsumer(ctx context.Context, handle func(context.Context, PayoutFinalizedPayload) error) (jetstream.ConsumeContext, error) {
+	return consume(ctx, c.js, paymentStreamName, payoutFinalizedSubject, consumerDurablePrefix+"payout-finalized", handle)
 }

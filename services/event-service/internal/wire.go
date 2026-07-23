@@ -48,9 +48,10 @@ func loadTimezone() *time.Location {
 
 // App holds every constructed dependency for the service's lifetime.
 type App struct {
-	Handler  *eventgrpc.EventHandler
-	Relay    *pkgoutbox.Relay
-	Shutdown func(context.Context) error
+	Handler                 *eventgrpc.EventHandler
+	CloseExpiredTicketTypes *usecase.CloseExpiredTicketTypesUseCase
+	Relay                   *pkgoutbox.Relay
+	Shutdown                func(context.Context) error
 }
 
 func BuildApp(ctx context.Context, cfg Config) (*App, error) {
@@ -77,12 +78,16 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	getPublicEventUC := usecase.NewGetPublicEventUseCase(eventRepo)
 	reserveQuotaUC := usecase.NewReserveQuotaUseCase(eventRepo)
 	releaseQuotaUC := usecase.NewReleaseQuotaUseCase(eventRepo)
+	setFeeBearerUC := usecase.NewSetFeeBearerUseCase(eventRepo, clock)
+	listPublishedUC := usecase.NewListPublishedEventsUseCase(eventRepo)
+	closeExpiredTicketTypesUC := usecase.NewCloseExpiredTicketTypesUseCase(eventRepo)
 
 	handler := eventgrpc.NewEventHandler(
 		createEventUC, getEventUC, listEventsUC, updateEventUC,
 		setLayoutUC, addTicketTypeUC, updateTicketTypeUC,
 		publishEventUC, cancelEventUC,
 		getPublicEventUC, reserveQuotaUC, releaseQuotaUC,
+		setFeeBearerUC, listPublishedUC,
 	)
 
 	var relay *pkgoutbox.Relay
@@ -93,8 +98,9 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	}
 
 	return &App{
-		Handler: handler,
-		Relay:   relay,
+		Handler:                 handler,
+		CloseExpiredTicketTypes: closeExpiredTicketTypesUC,
+		Relay:                   relay,
 		Shutdown: func(ctx context.Context) error {
 			pool.Close()
 			return nil

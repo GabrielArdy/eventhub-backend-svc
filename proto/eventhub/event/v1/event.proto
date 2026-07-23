@@ -61,6 +61,17 @@ service EventService {
   // ReleaseTicketTypeQuota reverses a reservation — called on order
   // expiry/cancellation.
   rpc ReleaseTicketTypeQuota(ReleaseTicketTypeQuotaRequest) returns (ReleaseTicketTypeQuotaResponse);
+
+  // SetFeeBearer sets who pays the platform/gateway fee on this event's
+  // payments (FR-ORG-012) — a standalone setter rather than folded into
+  // UpdateEvent, since fee-bearer configuration isn't a schedule/venue
+  // edit and shouldn't be blocked by UpdateEvent's 6h edit-lock window.
+  rpc SetFeeBearer(SetFeeBearerRequest) returns (SetFeeBearerResponse);
+
+  // ListPublishedEvents is the one read path in this service that is
+  // intentionally not org-scoped — a public browse/search over every
+  // PUBLISHED event (FR-TKT-001), not exposed with an org_id filter.
+  rpc ListPublishedEvents(ListPublishedEventsRequest) returns (ListEventsResponse);
 }
 
 message CreateEventRequest {
@@ -119,6 +130,10 @@ message Event {
   repeated TicketType ticket_types = 14;
   EventLayout layout = 15;
   google.protobuf.Timestamp created_at = 16;
+  // fee_bearer is BUYER or ORGANIZER (FR-ORG-012) — who pays the platform
+  // + gateway fee on this event's payments. Defaults to BUYER, preserving
+  // the behavior every event had before this field existed.
+  string fee_bearer = 17;
 }
 
 message GetEventResponse {
@@ -235,4 +250,21 @@ message ReleaseTicketTypeQuotaRequest {
 
 message ReleaseTicketTypeQuotaResponse {
   bool released = 1;
+}
+
+message SetFeeBearerRequest {
+  string event_id = 1;
+  string org_id = 2;
+  string fee_bearer = 3; // BUYER | ORGANIZER
+}
+
+message SetFeeBearerResponse {
+  bool set = 1;
+}
+
+message ListPublishedEventsRequest {
+  string category = 1;                 // optional exact-match filter
+  google.protobuf.Timestamp from = 2;   // optional, start_at >= from
+  google.protobuf.Timestamp to = 3;     // optional, start_at <= to
+  eventhub.common.v1.PageRequest page = 4;
 }

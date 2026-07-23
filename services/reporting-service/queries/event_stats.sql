@@ -40,9 +40,18 @@ ON CONFLICT (event_id, sale_date) DO UPDATE SET
 -- name: ListDailySalesByEventID :many
 SELECT * FROM daily_sales WHERE event_id = $1 ORDER BY sale_date;
 
+-- name: IncrementRefundTotal :exec
+UPDATE event_stats SET refund_total_idr = refund_total_idr + $2, updated_at = now()
+WHERE event_id = $1;
+
+-- name: SetPayoutStatus :exec
+UPDATE event_stats SET payout_status = $2, updated_at = now()
+WHERE event_id = $1;
+
 -- name: GetPlatformStats :one
 SELECT
     COALESCE(SUM(revenue_gross_idr), 0)::bigint AS gmv_idr,
     COUNT(DISTINCT org_id)::int AS active_organizer_count,
-    COUNT(*)::int AS event_count
+    COUNT(*)::int AS event_count,
+    (COALESCE(SUM(refund_total_idr), 0)::float8 / NULLIF(SUM(revenue_gross_idr), 0)::float8)::float8 AS refund_rate
 FROM event_stats;

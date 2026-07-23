@@ -39,7 +39,7 @@ func (uc *ExpireOrdersUseCase) Execute(ctx context.Context) (int, error) {
 			continue
 		}
 
-		releaseOrderInventory(ctx, uc.events, uc.seatLocker, order)
+		releaseOrderInventory(ctx, uc.events, uc.seatLocker, uc.pub, order)
 
 		if err := uc.orders.Update(ctx, order); err != nil {
 			continue

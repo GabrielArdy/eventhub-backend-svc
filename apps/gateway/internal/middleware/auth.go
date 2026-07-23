@@ -28,6 +28,7 @@ var bearerProtectedOperations = map[string]bool{
 	"GetEvent":                    true,
 	"UpdateEvent":                 true,
 	"SetEventLayout":              true,
+	"SetFeeBearer":                true,
 	"AddTicketType":               true,
 	"UpdateTicketType":            true,
 	"PublishEvent":                true,
@@ -46,6 +47,9 @@ var bearerProtectedOperations = map[string]bool{
 	"UnlockAccount":               true,
 	"RegisterDeviceToken":         true,
 	"RequestRefund":               true,
+	"GetPayout":                   true,
+	"ListPayouts":                 true,
+	"GetTicketPdf":                true,
 }
 
 // organizerOnlyOperations additionally require Role == ORGANIZER — the
@@ -56,11 +60,14 @@ var organizerOnlyOperations = map[string]bool{
 	"GetEvent":         true,
 	"UpdateEvent":      true,
 	"SetEventLayout":   true,
+	"SetFeeBearer":     true,
 	"AddTicketType":    true,
 	"UpdateTicketType": true,
 	"PublishEvent":     true,
 	"CancelEvent":      true,
 	"GetEventReport":   true,
+	"GetPayout":        true,
+	"ListPayouts":      true,
 }
 
 // adminOperations additionally require Role == ADMIN — Admin/Finance

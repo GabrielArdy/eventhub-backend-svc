@@ -14,10 +14,15 @@ import (
 
 type TicketHandler struct {
 	tickets *grpcclient.TicketServiceClient
+	// orders/events/auth are only used by GetTicketPdf (ticket_pdf_handler.go)
+	// to assemble event/buyer display data a bare Ticket doesn't carry.
+	orders *grpcclient.OrderServiceClient
+	events *grpcclient.EventServiceClient
+	auth   *grpcclient.AuthServiceClient
 }
 
-func NewTicketHandler(tickets *grpcclient.TicketServiceClient) *TicketHandler {
-	return &TicketHandler{tickets: tickets}
+func NewTicketHandler(tickets *grpcclient.TicketServiceClient, orders *grpcclient.OrderServiceClient, events *grpcclient.EventServiceClient, auth *grpcclient.AuthServiceClient) *TicketHandler {
+	return &TicketHandler{tickets: tickets, orders: orders, events: events, auth: auth}
 }
 
 func (h *TicketHandler) ListMyTickets(ctx context.Context, request generated.ListMyTicketsRequestObject) (generated.ListMyTicketsResponseObject, error) {

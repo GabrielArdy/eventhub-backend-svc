@@ -49,6 +49,14 @@ message EventReportResponse {
   int32 checkin_count = 7;
   repeated TicketTypeSales by_ticket_type = 8;
   repeated DailySales daily_sales = 9;
+  // refund_total_idr (FR-RPT-001) is incremented by a RefundCompleted
+  // consumer, same projection-update pattern as every other field here.
+  int64 refund_total_idr = 10;
+  // payout_status mirrors payment-service's payout_status enum values as
+  // plain text (PENDING|PAID|FORFEITED) — populated by a PayoutFinalized
+  // consumer rather than a live cross-service call, preserving this
+  // service's read-side isolation principle stated above.
+  string payout_status = 11;
 }
 
 message GetPlatformStatsRequest {}
@@ -57,4 +65,7 @@ message PlatformStatsResponse {
   int64 gmv_idr = 1;
   int32 active_organizer_count = 2;
   int32 event_count = 3;
+  // refund_rate (FR-RPT-004) = sum(refund_total_idr) / sum(revenue_gross_idr)
+  // across every event, 0 when there's no GMV yet.
+  double refund_rate = 4;
 }
