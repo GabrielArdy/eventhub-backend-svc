@@ -37,7 +37,7 @@ func (uc *ExpirePaymentsUseCase) Execute(ctx context.Context) (int, error) {
 			continue
 		}
 		_ = uc.orders.CancelOrder(ctx, p.OrderID)
-		_ = uc.pub.Publish(ctx, domain.PaymentExpired{PaymentID: string(p.ID), OrderID: p.OrderID})
+		_ = uc.pub.Publish(ctx, domain.PaymentExpired{PaymentID: string(p.ID), OrderID: p.OrderID, UserID: p.UserID})
 		expired++
 	}
 	return expired, nil

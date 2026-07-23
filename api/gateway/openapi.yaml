@@ -147,6 +147,23 @@ components:
             application_id: { type: string }
             status: { type: string, enum: [PENDING] }
 
+    RegisterDeviceTokenRequest:
+      type: object
+      required: [token, platform]
+      additionalProperties: false
+      properties:
+        token: { type: string, minLength: 1 }
+        platform: { type: string, enum: [ios, android, web] }
+    RegisterDeviceTokenResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            registered: { type: boolean }
+
     MeResponse:
       type: object
       required: [success, data]
@@ -809,6 +826,27 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MeResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /me/device-token:
+    post:
+      operationId: registerDeviceToken
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterDeviceTokenRequest' }
+      responses:
+        "200":
+          description: Device token registered for Firebase push (15-notification-module.md §5)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterDeviceTokenResponse' }
         "401":
           description: Missing or invalid token
           content:

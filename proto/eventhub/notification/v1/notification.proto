@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package eventhub.notification.v1;
+
+option go_package = "github.com/eventhub-id/eventhub-backend/proto/eventhub/notification/v1;notificationv1";
+
+// NotificationService is a cross-cutting, event-driven module
+// (15-notification-module.md §1) — it never originates business state,
+// only reacts to it. Its only synchronous RPC is device-token
+// registration; every actual notification is triggered by a consumed
+// domain event, never a direct call. Channels in this pass are Email and
+// Firebase Cloud Messaging (push) only — SMS/WhatsApp are out of scope
+// (15-notification-module.md §4's "reserved for critical/high-severity"
+// tier isn't reachable without Twilio/Zenziva credentials in this
+// environment).
+service NotificationService {
+  rpc RegisterDeviceToken(RegisterDeviceTokenRequest) returns (RegisterDeviceTokenResponse);
+}
+
+message RegisterDeviceTokenRequest {
+  string user_id = 1;
+  string token = 2;
+  string platform = 3; // ios | android | web
+}
+
+message RegisterDeviceTokenResponse {
+  bool registered = 1;
+}

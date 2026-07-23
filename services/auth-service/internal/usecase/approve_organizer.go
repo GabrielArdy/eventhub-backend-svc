@@ -10,11 +10,12 @@ import (
 type ApproveOrganizerApplicationUseCase struct {
 	users        port.UserRepository
 	applications port.OrganizerApplicationRepository
+	events       port.EventPublisher
 	clock        port.Clock
 }
 
-func NewApproveOrganizerApplicationUseCase(users port.UserRepository, applications port.OrganizerApplicationRepository, clock port.Clock) *ApproveOrganizerApplicationUseCase {
-	return &ApproveOrganizerApplicationUseCase{users: users, applications: applications, clock: clock}
+func NewApproveOrganizerApplicationUseCase(users port.UserRepository, applications port.OrganizerApplicationRepository, events port.EventPublisher, clock port.Clock) *ApproveOrganizerApplicationUseCase {
+	return &ApproveOrganizerApplicationUseCase{users: users, applications: applications, events: events, clock: clock}
 }
 
 type ApproveOrganizerApplicationOutput struct {
@@ -49,16 +50,24 @@ func (uc *ApproveOrganizerApplicationUseCase) Execute(ctx context.Context, appli
 		return nil, err
 	}
 
+	_ = uc.events.Publish(ctx, domain.OrganizerApplicationApproved{
+		UserID: string(user.ID),
+		Email:  user.Email.String(),
+		OrgID:  orgID,
+	})
+
 	return &ApproveOrganizerApplicationOutput{UserID: string(user.ID), OrgID: orgID}, nil
 }
 
 type RejectOrganizerApplicationUseCase struct {
+	users        port.UserRepository
 	applications port.OrganizerApplicationRepository
+	events       port.EventPublisher
 	clock        port.Clock
 }
 
-func NewRejectOrganizerApplicationUseCase(applications port.OrganizerApplicationRepository, clock port.Clock) *RejectOrganizerApplicationUseCase {
-	return &RejectOrganizerApplicationUseCase{applications: applications, clock: clock}
+func NewRejectOrganizerApplicationUseCase(users port.UserRepository, applications port.OrganizerApplicationRepository, events port.EventPublisher, clock port.Clock) *RejectOrganizerApplicationUseCase {
+	return &RejectOrganizerApplicationUseCase{users: users, applications: applications, events: events, clock: clock}
 }
 
 func (uc *RejectOrganizerApplicationUseCase) Execute(ctx context.Context, applicationID, reason string) error {
@@ -69,5 +78,18 @@ func (uc *RejectOrganizerApplicationUseCase) Execute(ctx context.Context, applic
 	if err := app.Reject(reason, uc.clock.Now()); err != nil {
 		return err
 	}
-	return uc.applications.Save(ctx, app)
+	if err := uc.applications.Save(ctx, app); err != nil {
+		return err
+	}
+
+	user, err := uc.users.FindByID(ctx, app.UserID)
+	if err != nil {
+		return err
+	}
+	_ = uc.events.Publish(ctx, domain.OrganizerApplicationRejected{
+		UserID: string(user.ID),
+		Email:  user.Email.String(),
+		Reason: reason,
+	})
+	return nil
 }

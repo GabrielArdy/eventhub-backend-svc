@@ -50,3 +50,22 @@ type PasswordResetRequested struct {
 }
 
 func (PasswordResetRequested) EventType() string { return "PasswordResetRequested" }
+
+// OrganizerApplicationApproved is consumed by notification-service
+// (15-notification-module.md §6 "Organizer application approved/rejected").
+type OrganizerApplicationApproved struct {
+	UserID string
+	Email  string
+	OrgID  string
+}
+
+func (OrganizerApplicationApproved) EventType() string { return "OrganizerApplicationApproved" }
+
+// OrganizerApplicationRejected is consumed by notification-service.
+type OrganizerApplicationRejected struct {
+	UserID string
+	Email  string
+	Reason string
+}
+
+func (OrganizerApplicationRejected) EventType() string { return "OrganizerApplicationRejected" }

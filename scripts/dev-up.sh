@@ -35,7 +35,8 @@ done
 ./scripts/migrate.sh payment-service
 ./scripts/migrate.sh attendance-service
 ./scripts/migrate.sh reporting-service
+./scripts/migrate.sh notification-service
 
-docker compose -f deployments/docker/docker-compose.yml --env-file "$ENV_FILE" up -d --build auth-service event-service ticketing-service payment-service attendance-service reporting-service gateway
+docker compose -f deployments/docker/docker-compose.yml --env-file "$ENV_FILE" up -d --build auth-service event-service ticketing-service payment-service attendance-service reporting-service notification-service gateway
 
 echo "Dev infra is up. Gateway: http://localhost:8080/health"

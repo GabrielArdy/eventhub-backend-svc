@@ -44,6 +44,7 @@ var bearerProtectedOperations = map[string]bool{
 	"ApproveOrganizerApplication": true,
 	"RejectOrganizerApplication":  true,
 	"UnlockAccount":               true,
+	"RegisterDeviceToken":         true,
 }
 
 // organizerOnlyOperations additionally require Role == ORGANIZER — the

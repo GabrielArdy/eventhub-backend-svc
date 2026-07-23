@@ -9,6 +9,7 @@ use (
 	./services/payment-service
 	./services/attendance-service
 	./services/reporting-service
+	./services/notification-service
 	./pkg/logger
 	./pkg/telemetry
 	./pkg/config

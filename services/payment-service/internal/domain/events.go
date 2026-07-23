@@ -33,9 +33,12 @@ type PaymentFailed struct {
 func (PaymentFailed) EventType() string { return "PaymentFailed" }
 
 // PaymentExpired is consumed by notification-service (BR-PAY-001).
+// UserID is included beyond the doc's "(key fields)" listing since
+// notification-service needs it to resolve who to push-notify.
 type PaymentExpired struct {
 	PaymentID string
 	OrderID   string
+	UserID    string
 }
 
 func (PaymentExpired) EventType() string { return "PaymentExpired" }

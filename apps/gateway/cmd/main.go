@@ -29,14 +29,15 @@ import (
 )
 
 type Config struct {
-	HTTPPort              string `env:"HTTP_PORT" envDefault:":8080"`
-	AuthServiceAddr       string `env:"AUTH_SERVICE_ADDR" envRequired:"true"`
-	EventServiceAddr      string `env:"EVENT_SERVICE_ADDR" envRequired:"true"`
-	TicketingServiceAddr  string `env:"TICKETING_SERVICE_ADDR" envRequired:"true"`
-	PaymentServiceAddr    string `env:"PAYMENT_SERVICE_ADDR" envRequired:"true"`
-	AttendanceServiceAddr string `env:"ATTENDANCE_SERVICE_ADDR" envRequired:"true"`
-	ReportingServiceAddr  string `env:"REPORTING_SERVICE_ADDR" envRequired:"true"`
-	JWTPublicKeyPEM       string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
+	HTTPPort                string `env:"HTTP_PORT" envDefault:":8080"`
+	AuthServiceAddr         string `env:"AUTH_SERVICE_ADDR" envRequired:"true"`
+	EventServiceAddr        string `env:"EVENT_SERVICE_ADDR" envRequired:"true"`
+	TicketingServiceAddr    string `env:"TICKETING_SERVICE_ADDR" envRequired:"true"`
+	PaymentServiceAddr      string `env:"PAYMENT_SERVICE_ADDR" envRequired:"true"`
+	AttendanceServiceAddr   string `env:"ATTENDANCE_SERVICE_ADDR" envRequired:"true"`
+	ReportingServiceAddr    string `env:"REPORTING_SERVICE_ADDR" envRequired:"true"`
+	NotificationServiceAddr string `env:"NOTIFICATION_SERVICE_ADDR" envRequired:"true"`
+	JWTPublicKeyPEM         string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
 }
 
 // serverHandler composes every per-resource handler into the single
@@ -51,6 +52,7 @@ type serverHandler struct {
 	*handler.TicketHandler
 	*handler.AttendanceHandler
 	*handler.ReportingHandler
+	*handler.NotificationHandler
 }
 
 var _ generated.StrictServerInterface = (*serverHandler)(nil)
@@ -109,14 +111,21 @@ func main() {
 	}
 	defer reportingClient.Close()
 
+	notificationClient, err := grpcclient.NewNotificationServiceClient(cfg.NotificationServiceAddr)
+	if err != nil {
+		logger.Fatal(ctx, log, "failed to dial notification-service", "error", err)
+	}
+	defer notificationClient.Close()
+
 	si := &serverHandler{
-		AuthHandler:       handler.NewAuthHandler(authClient),
-		EventHandler:      handler.NewEventHandler(eventClient),
-		OrderHandler:      handler.NewOrderHandler(orderClient),
-		PaymentHandler:    handler.NewPaymentHandler(paymentClient),
-		TicketHandler:     handler.NewTicketHandler(ticketClient),
-		AttendanceHandler: handler.NewAttendanceHandler(attendanceClient),
-		ReportingHandler:  handler.NewReportingHandler(reportingClient),
+		AuthHandler:         handler.NewAuthHandler(authClient),
+		EventHandler:        handler.NewEventHandler(eventClient),
+		OrderHandler:        handler.NewOrderHandler(orderClient),
+		PaymentHandler:      handler.NewPaymentHandler(paymentClient),
+		TicketHandler:       handler.NewTicketHandler(ticketClient),
+		AttendanceHandler:   handler.NewAttendanceHandler(attendanceClient),
+		ReportingHandler:    handler.NewReportingHandler(reportingClient),
+		NotificationHandler: handler.NewNotificationHandler(notificationClient),
 	}
 	strictHandler := generated.NewStrictHandler(si, []generated.StrictMiddlewareFunc{
 		appmiddleware.JWTAuthForOperations(publicKey),
