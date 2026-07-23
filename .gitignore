@@ -1,6 +1,7 @@
 .claude
 graphify-out
 docs
+PROGRESS.md
 
 # Go
 *.exe
