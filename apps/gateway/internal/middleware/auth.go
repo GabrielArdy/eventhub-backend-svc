@@ -38,6 +38,7 @@ var bearerProtectedOperations = map[string]bool{
 	"GetPayment":       true,
 	"ListMyTickets":    true,
 	"GetTicket":        true,
+	"ValidateTicket":   true,
 }
 
 // organizerOnlyOperations additionally require Role == ORGANIZER — the
@@ -52,6 +53,14 @@ var organizerOnlyOperations = map[string]bool{
 	"UpdateTicketType": true,
 	"PublishEvent":     true,
 	"CancelEvent":      true,
+}
+
+// staffOperations additionally require Role == ORGANIZER or STAFF — the
+// check-in scanning surface (14-attendance-module.md §4). STAFF-role
+// account creation (FR-ORG-013, event-scoped invites) isn't built yet, so
+// ORGANIZER covers this operation in practice for now.
+var staffOperations = map[string]bool{
+	"ValidateTicket": true,
 }
 
 // JWTAuthForOperations enforces Bearer JWT auth only for the operations
@@ -78,6 +87,13 @@ func JWTAuthForOperations(publicKey *rsa.PublicKey) generated.StrictMiddlewareFu
 				body.Success = false
 				body.Error.Code = "FORBIDDEN"
 				body.Error.Message = "Organizer role required."
+				return nil, echo.NewHTTPError(http.StatusForbidden, body)
+			}
+			if staffOperations[operationID] && claims.Role != "ORGANIZER" && claims.Role != "STAFF" {
+				var body generated.ErrorResponse
+				body.Success = false
+				body.Error.Code = "FORBIDDEN"
+				body.Error.Message = "Organizer or staff role required."
 				return nil, echo.NewHTTPError(http.StatusForbidden, body)
 			}
 			reqCtx := context.WithValue(ctx.Request().Context(), reqctx.UserIDKey, claims.Subject)

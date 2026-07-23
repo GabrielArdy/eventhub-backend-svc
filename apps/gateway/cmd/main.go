@@ -29,17 +29,18 @@ import (
 )
 
 type Config struct {
-	HTTPPort             string `env:"HTTP_PORT" envDefault:":8080"`
-	AuthServiceAddr      string `env:"AUTH_SERVICE_ADDR" envRequired:"true"`
-	EventServiceAddr     string `env:"EVENT_SERVICE_ADDR" envRequired:"true"`
-	TicketingServiceAddr string `env:"TICKETING_SERVICE_ADDR" envRequired:"true"`
-	PaymentServiceAddr   string `env:"PAYMENT_SERVICE_ADDR" envRequired:"true"`
-	JWTPublicKeyPEM      string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
+	HTTPPort              string `env:"HTTP_PORT" envDefault:":8080"`
+	AuthServiceAddr       string `env:"AUTH_SERVICE_ADDR" envRequired:"true"`
+	EventServiceAddr      string `env:"EVENT_SERVICE_ADDR" envRequired:"true"`
+	TicketingServiceAddr  string `env:"TICKETING_SERVICE_ADDR" envRequired:"true"`
+	PaymentServiceAddr    string `env:"PAYMENT_SERVICE_ADDR" envRequired:"true"`
+	AttendanceServiceAddr string `env:"ATTENDANCE_SERVICE_ADDR" envRequired:"true"`
+	JWTPublicKeyPEM       string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
 }
 
 // serverHandler composes every per-resource handler into the single
 // StrictServerInterface oapi-codegen generates from the whole spec — the
-// method sets don't overlap, so embedding all five satisfies it via
+// method sets don't overlap, so embedding all six satisfies it via
 // promotion without a combined handler package.
 type serverHandler struct {
 	*handler.AuthHandler
@@ -47,6 +48,7 @@ type serverHandler struct {
 	*handler.OrderHandler
 	*handler.PaymentHandler
 	*handler.TicketHandler
+	*handler.AttendanceHandler
 }
 
 var _ generated.StrictServerInterface = (*serverHandler)(nil)
@@ -93,12 +95,19 @@ func main() {
 	}
 	defer ticketClient.Close()
 
+	attendanceClient, err := grpcclient.NewAttendanceServiceClient(cfg.AttendanceServiceAddr)
+	if err != nil {
+		logger.Fatal(ctx, log, "failed to dial attendance-service", "error", err)
+	}
+	defer attendanceClient.Close()
+
 	si := &serverHandler{
-		AuthHandler:    handler.NewAuthHandler(authClient),
-		EventHandler:   handler.NewEventHandler(eventClient),
-		OrderHandler:   handler.NewOrderHandler(orderClient),
-		PaymentHandler: handler.NewPaymentHandler(paymentClient),
-		TicketHandler:  handler.NewTicketHandler(ticketClient),
+		AuthHandler:       handler.NewAuthHandler(authClient),
+		EventHandler:      handler.NewEventHandler(eventClient),
+		OrderHandler:      handler.NewOrderHandler(orderClient),
+		PaymentHandler:    handler.NewPaymentHandler(paymentClient),
+		TicketHandler:     handler.NewTicketHandler(ticketClient),
+		AttendanceHandler: handler.NewAttendanceHandler(attendanceClient),
 	}
 	strictHandler := generated.NewStrictHandler(si, []generated.StrictMiddlewareFunc{
 		appmiddleware.JWTAuthForOperations(publicKey),

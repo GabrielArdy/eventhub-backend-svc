@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package eventhub.attendance.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/eventhub-id/eventhub-backend/proto/eventhub/attendance/v1;attendancev1";
+
+// AttendanceService implements the Check-in bounded context
+// (05-domain-driven-design.md §3.5). It never calls ticketing-service
+// synchronously — TicketValidity is populated exclusively from the
+// TicketIssued event via an Anti-Corruption Layer (§7), so validation
+// stays fast against a local DB even under gate-opening burst traffic.
+service AttendanceService {
+  // ValidateTicket implements FR-ATT-001-004 / BR-TKT-003. ALREADY_USED,
+  // EXPIRED, REFUNDED, and WRONG_EVENT are business outcomes carried in
+  // the response, not gRPC errors — 14-attendance-module.md §4's explicit
+  // design decision so the scanner UI has one predictable response shape
+  // to render, never an exception path for "someone already got in."
+  rpc ValidateTicket(ValidateTicketRequest) returns (ValidateTicketResponse);
+}
+
+message ValidateTicketRequest {
+  string ticket_id = 1;
+  string qr_token = 2;
+  string staff_id = 3;
+  string event_id = 4; // the event staff is scanning for — WRONG_EVENT guard
+}
+
+message ValidateTicketResponse {
+  string status = 1; // VALID | ALREADY_USED | EXPIRED | REFUNDED | WRONG_EVENT | INVALID_QR_TOKEN
+  string ticket_type_id = 2;
+  string seat_id = 3;
+  google.protobuf.Timestamp checked_in_at = 4;
+}

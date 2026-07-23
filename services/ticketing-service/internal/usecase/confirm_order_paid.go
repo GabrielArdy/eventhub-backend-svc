@@ -2,6 +2,8 @@ package usecase
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"time"
 
 	"github.com/google/uuid"
@@ -61,7 +63,32 @@ func (uc *ConfirmOrderPaidUseCase) Execute(ctx context.Context, orderID string) 
 	if err := uc.orders.Update(ctx, order); err != nil {
 		return err
 	}
-	return uc.pub.Publish(ctx, domain.OrderPaid{OrderID: string(order.ID), UserID: order.UserID, EventID: order.EventID})
+
+	_ = uc.pub.Publish(ctx, domain.OrderPaid{OrderID: string(order.ID), UserID: order.UserID, EventID: order.EventID})
+	for _, t := range tickets {
+		seatID := ""
+		if t.SeatID != nil {
+			seatID = *t.SeatID
+		}
+		_ = uc.pub.Publish(ctx, domain.TicketIssued{
+			TicketID:     string(t.ID),
+			OrderID:      t.OrderID,
+			EventID:      order.EventID,
+			TicketTypeID: string(t.TicketTypeID),
+			SeatID:       seatID,
+			QRTokenHash:  hashQRToken(t.QRToken),
+		})
+	}
+	return nil
+}
+
+// hashQRToken is a plain SHA-256 (not HMAC — no secret needed on this
+// side) so attendance-service's Anti-Corruption Layer can store it and
+// later compare a scanned token's hash without ever holding the signing
+// secret itself (05-domain-driven-design.md §3.5/§7).
+func hashQRToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
 }
 
 // buildTickets issues one Ticket per unit purchased: SEAT_MAP OrderItems

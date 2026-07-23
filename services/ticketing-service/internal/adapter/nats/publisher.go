@@ -18,6 +18,17 @@ type Publisher struct {
 
 var _ pkgoutbox.EventPublisher = (*Publisher)(nil)
 
+// streamName/subjects: attendance-service's Anti-Corruption Layer
+// (05-domain-driven-design.md §7) is the first real NATS *consumer* in
+// this codebase, and JetStream requires a stream covering a subject to
+// exist before either Publish or a durable consumer will work — so this
+// service, as the producer, declares its own stream up front rather than
+// relying on the consumer side to have created it first.
+const (
+	streamName    = "TICKETING"
+	streamSubject = "eventhub.ticketing.>"
+)
+
 func Connect(url string) (*Publisher, error) {
 	nc, err := nats.Connect(url)
 	if err != nil {
@@ -25,6 +36,12 @@ func Connect(url string) (*Publisher, error) {
 	}
 	js, err := jetstream.New(nc)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := js.CreateOrUpdateStream(context.Background(), jetstream.StreamConfig{
+		Name:     streamName,
+		Subjects: []string{streamSubject},
+	}); err != nil {
 		return nil, err
 	}
 	return &Publisher{js: js}, nil
