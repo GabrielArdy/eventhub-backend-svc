@@ -69,8 +69,8 @@ func (uc *PayoutSweepUseCase) Execute(ctx context.Context) (int, error) {
 			CreatedAt:   now,
 			UpdatedAt:   now,
 		}
-		if err := uc.payouts.Insert(ctx, payout); err != nil {
-			continue // UNIQUE(event_id) violation = lost the race to a forfeit, or a transient error — either way, skip and retry next tick
+		if err := uc.payouts.UpsertPaid(ctx, payout); err != nil {
+			continue // guard clause hit (a concurrent hold/forfeit won the race) or a transient error — either way, skip and retry next tick
 		}
 		_ = uc.pub.Publish(ctx, domain.PayoutFinalized{EventID: eventID, Status: string(domain.PayoutStatusPaid)})
 		paid++

@@ -41,19 +41,32 @@ type RefundRepository interface {
 }
 
 // PayoutRepository persists the Payout aggregate — one row per event
-// (FR-PAY-007, FR-ADM-003). Insert and UpsertForfeited both rely on the
-// DB's UNIQUE(event_id) constraint as the actual race backstop between
-// the D+7 sweep and an event-cancellation forfeit landing concurrently,
-// same "constraint as backstop" precedent PaymentRepository already uses
-// for BR-PAY-006's webhook idempotency.
+// (FR-PAY-007, FR-ADM-003). UpsertPaid/UpsertForfeited/Hold all rely on
+// the DB's UNIQUE(event_id) constraint as the actual race backstop
+// between the D+7 sweep, an event-cancellation forfeit, and an Admin
+// hold landing concurrently, same "constraint as backstop" precedent
+// PaymentRepository already uses for BR-PAY-006's webhook idempotency.
 type PayoutRepository interface {
-	Insert(ctx context.Context, p *domain.Payout) error
+	// UpsertPaid finalizes a payout as PAID — an upsert since a PENDING
+	// row may already exist (left behind by a since-released ON_HOLD).
+	UpsertPaid(ctx context.Context, p *domain.Payout) error
 	FindByEventID(ctx context.Context, eventID string) (*domain.Payout, error)
 	ListByOrgID(ctx context.Context, orgID string, limit, offset int) ([]*domain.Payout, int64, error)
 	// ListEventIDsPendingPayout returns events with at least one still-PAID
-	// payment and no payout row yet — candidates for the D+7 sweep.
+	// payment and no terminal/held payout row yet — candidates for the D+7
+	// sweep.
 	ListEventIDsPendingPayout(ctx context.Context, limit int) ([]string, error)
 	// UpsertForfeited marks an event's payout FORFEITED, creating the row
 	// if none exists yet — a no-op if a payout already went out PAID.
+	// Overrides ON_HOLD: cancellation is more final than a dispute hold.
 	UpsertForfeited(ctx context.Context, eventID, orgID string) error
+	// Hold implements FR-ADM-003 — Admin places a payout ON_HOLD pending
+	// dispute investigation (BR-PAY-007), creating a placeholder row if
+	// none exists yet. A no-op against an already-PAID/FORFEITED payout —
+	// those are terminal.
+	Hold(ctx context.Context, eventID, orgID string, scheduledAt time.Time) error
+	// Release reverts an ON_HOLD payout back to PENDING once a dispute
+	// resolves, making it eligible for the next sweep pass again. A no-op
+	// against anything not currently ON_HOLD.
+	Release(ctx context.Context, eventID string) error
 }

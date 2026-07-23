@@ -161,6 +161,30 @@ func (h *PaymentHandler) ListPayouts(ctx context.Context, request generated.List
 	return out, nil
 }
 
+func (h *PaymentHandler) HoldPayout(ctx context.Context, request generated.HoldPayoutRequestObject) (generated.HoldPayoutResponseObject, error) {
+	_, err := h.payments.HoldPayout(ctx, &paymentv1.HoldPayoutRequest{EventId: request.Id})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	held := true
+	out := generated.HoldPayout200JSONResponse{Success: true}
+	out.Data.Held = &held
+	return out, nil
+}
+
+func (h *PaymentHandler) ReleasePayout(ctx context.Context, request generated.ReleasePayoutRequestObject) (generated.ReleasePayoutResponseObject, error) {
+	_, err := h.payments.ReleasePayout(ctx, &paymentv1.ReleasePayoutRequest{EventId: request.Id})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	released := true
+	out := generated.ReleasePayout200JSONResponse{Success: true}
+	out.Data.Released = &released
+	return out, nil
+}
+
 func toPayoutResponse(p *paymentv1.PayoutResponse) generated.PayoutResponse {
 	status := generated.PayoutObjectStatus(p.GetStatus())
 	scheduledAt := p.GetScheduledAt().AsTime()

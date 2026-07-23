@@ -98,8 +98,10 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	payoutSweepUC := usecase.NewPayoutSweepUseCase(payoutRepo, paymentRepo, eventClient, outboxPublisher, clock)
 	getPayoutUC := usecase.NewGetPayoutUseCase(payoutRepo)
 	listPayoutsUC := usecase.NewListPayoutsUseCase(payoutRepo)
+	holdPayoutUC := usecase.NewHoldPayoutUseCase(payoutRepo, eventClient)
+	releasePayoutUC := usecase.NewReleasePayoutUseCase(payoutRepo)
 
-	handler := paymentgrpc.NewPaymentHandler(initiatePaymentUC, getPaymentUC, processWebhookUC, requestRefundUC, getPayoutUC, listPayoutsUC)
+	handler := paymentgrpc.NewPaymentHandler(initiatePaymentUC, getPaymentUC, processWebhookUC, requestRefundUC, getPayoutUC, listPayoutsUC, holdPayoutUC, releasePayoutUC)
 
 	var relay *pkgoutbox.Relay
 	natsPublisher, err := nats.Connect(cfg.NATSURL)

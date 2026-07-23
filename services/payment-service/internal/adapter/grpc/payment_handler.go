@@ -25,10 +25,12 @@ type PaymentHandler struct {
 	requestRefund   *usecase.RequestRefundUseCase
 	getPayout       *usecase.GetPayoutUseCase
 	listPayouts     *usecase.ListPayoutsUseCase
+	holdPayout      *usecase.HoldPayoutUseCase
+	releasePayout   *usecase.ReleasePayoutUseCase
 }
 
-func NewPaymentHandler(initiatePayment *usecase.InitiatePaymentUseCase, getPayment *usecase.GetPaymentUseCase, processWebhook *usecase.ProcessWebhookUseCase, requestRefund *usecase.RequestRefundUseCase, getPayout *usecase.GetPayoutUseCase, listPayouts *usecase.ListPayoutsUseCase) *PaymentHandler {
-	return &PaymentHandler{initiatePayment: initiatePayment, getPayment: getPayment, processWebhook: processWebhook, requestRefund: requestRefund, getPayout: getPayout, listPayouts: listPayouts}
+func NewPaymentHandler(initiatePayment *usecase.InitiatePaymentUseCase, getPayment *usecase.GetPaymentUseCase, processWebhook *usecase.ProcessWebhookUseCase, requestRefund *usecase.RequestRefundUseCase, getPayout *usecase.GetPayoutUseCase, listPayouts *usecase.ListPayoutsUseCase, holdPayout *usecase.HoldPayoutUseCase, releasePayout *usecase.ReleasePayoutUseCase) *PaymentHandler {
+	return &PaymentHandler{initiatePayment: initiatePayment, getPayment: getPayment, processWebhook: processWebhook, requestRefund: requestRefund, getPayout: getPayout, listPayouts: listPayouts, holdPayout: holdPayout, releasePayout: releasePayout}
 }
 
 func (h *PaymentHandler) InitiatePayment(ctx context.Context, req *paymentv1.InitiatePaymentRequest) (*paymentv1.PaymentResponse, error) {
@@ -101,6 +103,20 @@ func (h *PaymentHandler) ListPayouts(ctx context.Context, req *paymentv1.ListPay
 		Payouts: resp,
 		Page:    &commonv1.PageResponse{Page: page, PerPage: perPage, Total: total, TotalPages: totalPages},
 	}, nil
+}
+
+func (h *PaymentHandler) HoldPayout(ctx context.Context, req *paymentv1.HoldPayoutRequest) (*paymentv1.HoldPayoutResponse, error) {
+	if err := h.holdPayout.Execute(ctx, req.GetEventId()); err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &paymentv1.HoldPayoutResponse{Held: true}, nil
+}
+
+func (h *PaymentHandler) ReleasePayout(ctx context.Context, req *paymentv1.ReleasePayoutRequest) (*paymentv1.ReleasePayoutResponse, error) {
+	if err := h.releasePayout.Execute(ctx, req.GetEventId()); err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &paymentv1.ReleasePayoutResponse{Released: true}, nil
 }
 
 func toProtoPayout(p *domain.Payout) *paymentv1.PayoutResponse {

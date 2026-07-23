@@ -50,6 +50,8 @@ var bearerProtectedOperations = map[string]bool{
 	"GetPayout":                   true,
 	"ListPayouts":                 true,
 	"GetTicketPdf":                true,
+	"HoldPayout":                  true,
+	"ReleasePayout":               true,
 }
 
 // organizerOnlyOperations additionally require Role == ORGANIZER — the
@@ -77,6 +79,8 @@ var adminOperations = map[string]bool{
 	"ApproveOrganizerApplication": true,
 	"RejectOrganizerApplication":  true,
 	"UnlockAccount":               true,
+	"HoldPayout":                  true,
+	"ReleasePayout":               true,
 }
 
 // staffOperations additionally require Role == ORGANIZER or STAFF — the

@@ -22,26 +22,32 @@ func NewPayoutRepository(q *sqlc.Queries) *PayoutRepository {
 	return &PayoutRepository{queries: q}
 }
 
-func (r *PayoutRepository) Insert(ctx context.Context, p *domain.Payout) error {
+func (r *PayoutRepository) UpsertPaid(ctx context.Context, p *domain.Payout) error {
 	var paidAt pgtype.Timestamptz
 	if p.PaidAt != nil {
 		paidAt = toPgTimestamptz(*p.PaidAt)
 	}
-	row, err := r.queries.InsertPayout(ctx, sqlc.InsertPayoutParams{
+	return r.queries.UpsertPayoutPaid(ctx, sqlc.UpsertPayoutPaidParams{
 		EventID:     p.EventID,
 		OrgID:       p.OrgID,
 		AmountIdr:   p.AmountIDR,
-		Status:      sqlc.PayoutStatus(p.Status),
 		ScheduledAt: toPgTimestamptz(p.ScheduledAt),
 		PaidAt:      paidAt,
 		CreatedAt:   toPgTimestamptz(p.CreatedAt),
 		UpdatedAt:   toPgTimestamptz(p.UpdatedAt),
 	})
-	if err != nil {
-		return err
-	}
-	p.ID = domain.PayoutID(pgToUUID(row.ID))
-	return nil
+}
+
+func (r *PayoutRepository) Hold(ctx context.Context, eventID, orgID string, scheduledAt time.Time) error {
+	return r.queries.HoldPayout(ctx, sqlc.HoldPayoutParams{
+		EventID:     eventID,
+		OrgID:       orgID,
+		ScheduledAt: toPgTimestamptz(scheduledAt),
+	})
+}
+
+func (r *PayoutRepository) Release(ctx context.Context, eventID string) error {
+	return r.queries.ReleasePayout(ctx, eventID)
 }
 
 func (r *PayoutRepository) FindByEventID(ctx context.Context, eventID string) (*domain.Payout, error) {

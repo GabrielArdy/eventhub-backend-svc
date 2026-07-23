@@ -37,13 +37,19 @@ service PaymentService {
   rpc RequestRefund(RequestRefundRequest) returns (RefundResponse);
 
   // GetPayout implements FR-PAY-007/FR-ADM-003 — organizer-scoped (org_id
-  // ownership, mirroring GetEventReport's pattern), not admin-only. The
-  // Must-requirement is that the Payout entity exists and forfeiture
-  // works, not a hold/release admin action; that's a small additive
-  // follow-up if wanted later.
+  // ownership, mirroring GetEventReport's pattern), not admin-only.
   rpc GetPayout(GetPayoutRequest) returns (PayoutResponse);
 
   rpc ListPayouts(ListPayoutsRequest) returns (ListPayoutsResponse);
+
+  // HoldPayout implements FR-ADM-003/BR-PAY-007 — Admin places a payout
+  // ON_HOLD pending dispute investigation. Admin-only, enforced by the
+  // Gateway (this service has no notion of caller role).
+  rpc HoldPayout(HoldPayoutRequest) returns (HoldPayoutResponse);
+
+  // ReleasePayout reverts an ON_HOLD payout back to PENDING once a
+  // dispute resolves.
+  rpc ReleasePayout(ReleasePayoutRequest) returns (ReleasePayoutResponse);
 }
 
 message InitiatePaymentRequest {
@@ -112,7 +118,7 @@ message PayoutResponse {
   string event_id = 2;
   string org_id = 3;
   int64 amount_idr = 4;
-  string status = 5; // PENDING | PAID | FORFEITED
+  string status = 5; // PENDING | PAID | FORFEITED | ON_HOLD
   google.protobuf.Timestamp scheduled_at = 6;
   google.protobuf.Timestamp paid_at = 7;
 }
@@ -120,4 +126,20 @@ message PayoutResponse {
 message ListPayoutsResponse {
   repeated PayoutResponse payouts = 1;
   eventhub.common.v1.PageResponse page = 2;
+}
+
+message HoldPayoutRequest {
+  string event_id = 1;
+}
+
+message HoldPayoutResponse {
+  bool held = 1;
+}
+
+message ReleasePayoutRequest {
+  string event_id = 1;
+}
+
+message ReleasePayoutResponse {
+  bool released = 1;
 }

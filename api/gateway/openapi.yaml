@@ -644,7 +644,7 @@ components:
           type: array
           items: { $ref: '#/components/schemas/DailySalesObject' }
         refund_total_idr: { type: integer, format: int64 }
-        payout_status: { type: string, enum: [PENDING, PAID, FORFEITED] }
+        payout_status: { type: string, enum: [PENDING, PAID, FORFEITED, ON_HOLD] }
 
     EventReportResponse:
       type: object
@@ -675,7 +675,7 @@ components:
         event_id: { type: string }
         org_id: { type: string }
         amount_idr: { type: integer, format: int64 }
-        status: { type: string, enum: [PENDING, PAID, FORFEITED] }
+        status: { type: string, enum: [PENDING, PAID, FORFEITED, ON_HOLD] }
         scheduled_at: { type: string, format: date-time }
         paid_at: { type: string, format: date-time, nullable: true }
 
@@ -701,6 +701,26 @@ components:
             per_page: { type: integer }
             total: { type: integer, format: int64 }
             total_pages: { type: integer }
+
+    HoldPayoutResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            held: { type: boolean }
+
+    ReleasePayoutResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            released: { type: boolean }
 
 paths:
   /auth/register:
@@ -1814,6 +1834,60 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/PlatformStatsResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /admin/events/{id}/payout/hold:
+    post:
+      operationId: holdPayout
+      security: [{ bearerAuth: [] }]
+      description: FR-ADM-003/BR-PAY-007 — places this event's payout ON_HOLD pending dispute investigation.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Payout held
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HoldPayoutResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /admin/events/{id}/payout/release:
+    post:
+      operationId: releasePayout
+      security: [{ bearerAuth: [] }]
+      description: FR-ADM-003/BR-PAY-007 — releases this event's payout back to PENDING once a dispute resolves.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Payout released
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReleasePayoutResponse' }
         "401":
           description: Missing or invalid token
           content:
