@@ -112,6 +112,30 @@ func (r *EventRepository) FindByID(ctx context.Context, id domain.EventID) (*dom
 	return event, nil
 }
 
+// ReserveQuota implements the atomic zone-based inventory guarantee from
+// 13-seat-reservation-module.md §5.3 — a single `UPDATE ... WHERE`, no
+// separate lock step needed since there is no individual seat identity.
+func (r *EventRepository) ReserveQuota(ctx context.Context, ticketTypeID domain.TicketTypeID, qty int) (bool, error) {
+	_, err := r.queries.ReserveTicketTypeQuota(ctx, sqlc.ReserveTicketTypeQuotaParams{
+		ID:  uuidToPg(string(ticketTypeID)),
+		Qty: int32(qty),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
+func (r *EventRepository) ReleaseQuota(ctx context.Context, ticketTypeID domain.TicketTypeID, qty int) error {
+	return r.queries.ReleaseTicketTypeQuota(ctx, sqlc.ReleaseTicketTypeQuotaParams{
+		ID:  uuidToPg(string(ticketTypeID)),
+		Qty: int32(qty),
+	})
+}
+
 func (r *EventRepository) FindByOrgID(ctx context.Context, orgID string, page, perPage int) ([]*domain.Event, int64, error) {
 	rows, err := r.queries.ListEventsByOrgID(ctx, sqlc.ListEventsByOrgIDParams{
 		OrgID:  orgID,

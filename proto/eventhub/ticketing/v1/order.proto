@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package eventhub.ticketing.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/eventhub-id/eventhub-backend/proto/eventhub/ticketing/v1;ticketingv1";
+
+// OrderService implements the Ticketing & Reservation bounded context's
+// order-creation slice (05-domain-driven-design.md §3.3). Seat-level
+// (SEAT_MAP) locking is out of this pass's scope — only ZONE inventory
+// (atomic quota reservation against event-service) is implemented; see
+// 13-seat-reservation-module.md §4.1 for the deferred SEAT_MAP mechanics.
+service OrderService {
+  // CreateOrder implements FR-TKT-002/003/005/006: validates the event is
+  // on sale, the ticket type's sale window, and the caller's per-ticket-type
+  // quota, then atomically reserves inventory via event-service before
+  // persisting a PENDING_PAYMENT order with a 10-minute expiry
+  // (BR-TKT-001/002).
+  rpc CreateOrder(CreateOrderRequest) returns (OrderResponse);
+
+  rpc GetOrder(GetOrderRequest) returns (OrderResponse);
+}
+
+message OrderItemRequest {
+  string ticket_type_id = 1;
+  int32 quantity = 2;
+}
+
+message CreateOrderRequest {
+  string user_id = 1;
+  string event_id = 2;
+  repeated OrderItemRequest items = 3;
+}
+
+message GetOrderRequest {
+  string order_id = 1;
+  string user_id = 2;
+}
+
+message OrderItem {
+  string ticket_type_id = 1;
+  int32 quantity = 2;
+  int64 unit_price_idr = 3;
+  int64 subtotal_idr = 4;
+}
+
+message OrderResponse {
+  string id = 1;
+  string user_id = 2;
+  string event_id = 3;
+  string status = 4;
+  google.protobuf.Timestamp expires_at = 5;
+  repeated OrderItem items = 6;
+  int64 subtotal_idr = 7;
+  int64 platform_fee_idr = 8;
+  int64 gateway_fee_idr = 9;
+  int64 total_idr = 10;
+  google.protobuf.Timestamp created_at = 11;
+}

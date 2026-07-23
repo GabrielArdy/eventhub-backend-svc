@@ -18,9 +18,12 @@ var (
 
 // Domain errors — a well-formed request the domain refuses on business grounds.
 var (
-	ErrSeatNotAvailable = errors.New("seat is not available")
-	ErrQuotaExceeded    = errors.New("quota exceeded")
-	ErrOrderNotPending  = errors.New("order is not in a pending state")
+	ErrSeatNotAvailable  = errors.New("seat is not available")
+	ErrQuotaExceeded     = errors.New("quota exceeded")
+	ErrOrderNotPending   = errors.New("order is not in a pending state")
+	ErrEventNotOnSale    = errors.New("event is not open for ticket sales")
+	ErrTicketTypeOffSale = errors.New("ticket type is outside its sale window or inactive")
+	ErrUserQuotaExceeded = errors.New("user's per-event ticket quota exceeded")
 
 	// Identity & Access domain errors (auth-service).
 	ErrAccountLocked        = errors.New("account is locked")

@@ -43,6 +43,24 @@ service EventService {
   // trigger the automatic bulk refund and forfeit the organizer's payout —
   // both out of this service's bounded context (FR-ORG-008, BR-ORG-005).
   rpc CancelEvent(CancelEventRequest) returns (CancelEventResponse);
+
+  // GetPublicEvent is an internal M2M RPC (not exposed via the Gateway) —
+  // ticketing-service uses it to read event/ticket-type details across the
+  // bounded-context boundary without an ownership check, the same
+  // Conformist pattern admin-service uses against AuthService
+  // (05-domain-driven-design.md §6).
+  rpc GetPublicEvent(GetPublicEventRequest) returns (GetEventResponse);
+
+  // ReserveTicketTypeQuota is the zone-based inventory concurrency
+  // guarantee (13-seat-reservation-module.md §5.3): an atomic
+  // `UPDATE ... WHERE quota_sold + qty <= quota`. Called by
+  // ticketing-service during order creation; SEAT_MAP inventory is out of
+  // this RPC's scope (individual seats live in ticketing-service's own DB).
+  rpc ReserveTicketTypeQuota(ReserveTicketTypeQuotaRequest) returns (ReserveTicketTypeQuotaResponse);
+
+  // ReleaseTicketTypeQuota reverses a reservation — called on order
+  // expiry/cancellation.
+  rpc ReleaseTicketTypeQuota(ReleaseTicketTypeQuotaRequest) returns (ReleaseTicketTypeQuotaResponse);
 }
 
 message CreateEventRequest {
@@ -195,4 +213,26 @@ message CancelEventRequest {
 
 message CancelEventResponse {
   string status = 1;
+}
+
+message GetPublicEventRequest {
+  string event_id = 1;
+}
+
+message ReserveTicketTypeQuotaRequest {
+  string ticket_type_id = 1;
+  int32 quantity = 2;
+}
+
+message ReserveTicketTypeQuotaResponse {
+  bool reserved = 1;
+}
+
+message ReleaseTicketTypeQuotaRequest {
+  string ticket_type_id = 1;
+  int32 quantity = 2;
+}
+
+message ReleaseTicketTypeQuotaResponse {
+  bool released = 1;
 }

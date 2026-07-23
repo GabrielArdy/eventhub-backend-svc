@@ -20,3 +20,14 @@ SELECT * FROM ticket_types WHERE event_id = $1 ORDER BY created_at;
 
 -- name: GetTicketTypeByID :one
 SELECT * FROM ticket_types WHERE id = $1 AND event_id = $2;
+
+-- name: ReserveTicketTypeQuota :one
+UPDATE ticket_types
+SET quota_sold = quota_sold + sqlc.arg(qty), updated_at = now()
+WHERE id = sqlc.arg(id) AND quota_sold + sqlc.arg(qty) <= quota
+RETURNING quota_sold;
+
+-- name: ReleaseTicketTypeQuota :exec
+UPDATE ticket_types
+SET quota_sold = quota_sold - sqlc.arg(qty), updated_at = now()
+WHERE id = sqlc.arg(id);

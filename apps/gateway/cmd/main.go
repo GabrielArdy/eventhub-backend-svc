@@ -29,19 +29,21 @@ import (
 )
 
 type Config struct {
-	HTTPPort         string `env:"HTTP_PORT" envDefault:":8080"`
-	AuthServiceAddr  string `env:"AUTH_SERVICE_ADDR" envRequired:"true"`
-	EventServiceAddr string `env:"EVENT_SERVICE_ADDR" envRequired:"true"`
-	JWTPublicKeyPEM  string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
+	HTTPPort             string `env:"HTTP_PORT" envDefault:":8080"`
+	AuthServiceAddr      string `env:"AUTH_SERVICE_ADDR" envRequired:"true"`
+	EventServiceAddr     string `env:"EVENT_SERVICE_ADDR" envRequired:"true"`
+	TicketingServiceAddr string `env:"TICKETING_SERVICE_ADDR" envRequired:"true"`
+	JWTPublicKeyPEM      string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
 }
 
 // serverHandler composes every per-resource handler into the single
 // StrictServerInterface oapi-codegen generates from the whole spec — the
-// method sets don't overlap, so embedding both satisfies it via promotion
-// without a combined handler package.
+// method sets don't overlap, so embedding all three satisfies it via
+// promotion without a combined handler package.
 type serverHandler struct {
 	*handler.AuthHandler
 	*handler.EventHandler
+	*handler.OrderHandler
 }
 
 var _ generated.StrictServerInterface = (*serverHandler)(nil)
@@ -70,9 +72,16 @@ func main() {
 	}
 	defer eventClient.Close()
 
+	orderClient, err := grpcclient.NewOrderServiceClient(cfg.TicketingServiceAddr)
+	if err != nil {
+		logger.Fatal(ctx, log, "failed to dial ticketing-service", "error", err)
+	}
+	defer orderClient.Close()
+
 	si := &serverHandler{
 		AuthHandler:  handler.NewAuthHandler(authClient),
 		EventHandler: handler.NewEventHandler(eventClient),
+		OrderHandler: handler.NewOrderHandler(orderClient),
 	}
 	strictHandler := generated.NewStrictHandler(si, []generated.StrictMiddlewareFunc{
 		appmiddleware.JWTAuthForOperations(publicKey),

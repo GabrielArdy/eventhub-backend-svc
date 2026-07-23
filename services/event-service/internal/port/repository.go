@@ -19,4 +19,13 @@ type EventRepository interface {
 	// FindByOrgID returns the org's events newest-first plus the total
 	// count, for pagination (08-api-requirements.md §9.2).
 	FindByOrgID(ctx context.Context, orgID string, page, perPage int) ([]*domain.Event, int64, error)
+
+	// ReserveQuota atomically increments quota_sold by qty if doing so
+	// would not exceed quota, bypassing the full aggregate Save() — the
+	// zone-based concurrency guarantee from
+	// 13-seat-reservation-module.md §5.3. Returns false (not an error)
+	// when the reservation would exceed remaining quota.
+	ReserveQuota(ctx context.Context, ticketTypeID domain.TicketTypeID, qty int) (bool, error)
+	// ReleaseQuota reverses a reservation — called on order expiry/cancellation.
+	ReleaseQuota(ctx context.Context, ticketTypeID domain.TicketTypeID, qty int) error
 }

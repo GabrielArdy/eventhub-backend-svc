@@ -65,11 +65,15 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	updateTicketTypeUC := usecase.NewUpdateTicketTypeUseCase(eventRepo, clock)
 	publishEventUC := usecase.NewPublishEventUseCase(eventRepo, outboxPublisher, clock)
 	cancelEventUC := usecase.NewCancelEventUseCase(eventRepo, outboxPublisher, clock)
+	getPublicEventUC := usecase.NewGetPublicEventUseCase(eventRepo)
+	reserveQuotaUC := usecase.NewReserveQuotaUseCase(eventRepo)
+	releaseQuotaUC := usecase.NewReleaseQuotaUseCase(eventRepo)
 
 	handler := eventgrpc.NewEventHandler(
 		createEventUC, getEventUC, listEventsUC, updateEventUC,
 		setLayoutUC, addTicketTypeUC, updateTicketTypeUC,
 		publishEventUC, cancelEventUC,
+		getPublicEventUC, reserveQuotaUC, releaseQuotaUC,
 	)
 
 	var relay *pkgoutbox.Relay

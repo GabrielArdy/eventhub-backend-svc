@@ -27,6 +27,9 @@ type EventHandler struct {
 	updateTicketType *usecase.UpdateTicketTypeUseCase
 	publishEvent     *usecase.PublishEventUseCase
 	cancelEvent      *usecase.CancelEventUseCase
+	getPublicEvent   *usecase.GetPublicEventUseCase
+	reserveQuota     *usecase.ReserveQuotaUseCase
+	releaseQuota     *usecase.ReleaseQuotaUseCase
 }
 
 func NewEventHandler(
@@ -39,6 +42,9 @@ func NewEventHandler(
 	updateTicketType *usecase.UpdateTicketTypeUseCase,
 	publishEvent *usecase.PublishEventUseCase,
 	cancelEvent *usecase.CancelEventUseCase,
+	getPublicEvent *usecase.GetPublicEventUseCase,
+	reserveQuota *usecase.ReserveQuotaUseCase,
+	releaseQuota *usecase.ReleaseQuotaUseCase,
 ) *EventHandler {
 	return &EventHandler{
 		createEvent:      createEvent,
@@ -50,6 +56,9 @@ func NewEventHandler(
 		updateTicketType: updateTicketType,
 		publishEvent:     publishEvent,
 		cancelEvent:      cancelEvent,
+		getPublicEvent:   getPublicEvent,
+		reserveQuota:     reserveQuota,
+		releaseQuota:     releaseQuota,
 	}
 }
 
@@ -189,6 +198,29 @@ func (h *EventHandler) CancelEvent(ctx context.Context, req *eventv1.CancelEvent
 		return nil, apperrors.ToGRPCStatus(err)
 	}
 	return &eventv1.CancelEventResponse{Status: string(domain.StatusCancelled)}, nil
+}
+
+func (h *EventHandler) GetPublicEvent(ctx context.Context, req *eventv1.GetPublicEventRequest) (*eventv1.GetEventResponse, error) {
+	event, err := h.getPublicEvent.Execute(ctx, req.GetEventId())
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.GetEventResponse{Event: toProtoEvent(event)}, nil
+}
+
+func (h *EventHandler) ReserveTicketTypeQuota(ctx context.Context, req *eventv1.ReserveTicketTypeQuotaRequest) (*eventv1.ReserveTicketTypeQuotaResponse, error) {
+	reserved, err := h.reserveQuota.Execute(ctx, req.GetTicketTypeId(), int(req.GetQuantity()))
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.ReserveTicketTypeQuotaResponse{Reserved: reserved}, nil
+}
+
+func (h *EventHandler) ReleaseTicketTypeQuota(ctx context.Context, req *eventv1.ReleaseTicketTypeQuotaRequest) (*eventv1.ReleaseTicketTypeQuotaResponse, error) {
+	if err := h.releaseQuota.Execute(ctx, req.GetTicketTypeId(), int(req.GetQuantity())); err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.ReleaseTicketTypeQuotaResponse{Released: true}, nil
 }
 
 func toProtoEvent(e *domain.Event) *eventv1.Event {

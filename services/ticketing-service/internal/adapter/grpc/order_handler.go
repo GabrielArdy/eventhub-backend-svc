@@ -1,0 +1,77 @@
+// Package grpc is the inbound adapter — thin. Deserializes the request,
+// calls exactly one use case, serializes the response. No business logic
+// (07-backend-architecture.md §2.4).
+package grpc
+
+import (
+	"context"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	apperrors "github.com/eventhub-id/eventhub-backend/pkg/errors"
+	ticketingv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/ticketing/v1"
+	"github.com/eventhub-id/eventhub-backend/services/ticketing-service/internal/domain"
+	"github.com/eventhub-id/eventhub-backend/services/ticketing-service/internal/usecase"
+)
+
+type OrderHandler struct {
+	ticketingv1.UnimplementedOrderServiceServer
+
+	createOrder *usecase.CreateOrderUseCase
+	getOrder    *usecase.GetOrderUseCase
+}
+
+func NewOrderHandler(createOrder *usecase.CreateOrderUseCase, getOrder *usecase.GetOrderUseCase) *OrderHandler {
+	return &OrderHandler{createOrder: createOrder, getOrder: getOrder}
+}
+
+func (h *OrderHandler) CreateOrder(ctx context.Context, req *ticketingv1.CreateOrderRequest) (*ticketingv1.OrderResponse, error) {
+	items := make([]usecase.CreateOrderItemInput, 0, len(req.GetItems()))
+	for _, item := range req.GetItems() {
+		items = append(items, usecase.CreateOrderItemInput{
+			TicketTypeID: item.GetTicketTypeId(),
+			Quantity:     int(item.GetQuantity()),
+		})
+	}
+	order, err := h.createOrder.Execute(ctx, usecase.CreateOrderInput{
+		UserID:  req.GetUserId(),
+		EventID: req.GetEventId(),
+		Items:   items,
+	})
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return toProtoOrder(order), nil
+}
+
+func (h *OrderHandler) GetOrder(ctx context.Context, req *ticketingv1.GetOrderRequest) (*ticketingv1.OrderResponse, error) {
+	order, err := h.getOrder.Execute(ctx, req.GetOrderId(), req.GetUserId())
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return toProtoOrder(order), nil
+}
+
+func toProtoOrder(o *domain.Order) *ticketingv1.OrderResponse {
+	resp := &ticketingv1.OrderResponse{
+		Id:             string(o.ID),
+		UserId:         o.UserID,
+		EventId:        o.EventID,
+		Status:         string(o.Status),
+		ExpiresAt:      timestamppb.New(o.ExpiresAt),
+		SubtotalIdr:    o.Pricing.Subtotal.AmountIDR(),
+		PlatformFeeIdr: o.Pricing.PlatformFee.AmountIDR(),
+		GatewayFeeIdr:  o.Pricing.GatewayFee.AmountIDR(),
+		TotalIdr:       o.Pricing.Total.AmountIDR(),
+		CreatedAt:      timestamppb.New(o.CreatedAt),
+	}
+	for _, item := range o.Items {
+		resp.Items = append(resp.Items, &ticketingv1.OrderItem{
+			TicketTypeId: string(item.TicketTypeID),
+			Quantity:     int32(item.Quantity),
+			UnitPriceIdr: item.UnitPrice.AmountIDR(),
+			SubtotalIdr:  item.Subtotal.AmountIDR(),
+		})
+	}
+	return resp
+}

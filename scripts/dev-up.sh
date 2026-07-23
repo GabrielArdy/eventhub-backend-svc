@@ -31,7 +31,8 @@ done
 
 ./scripts/migrate.sh auth-service
 ./scripts/migrate.sh event-service
+./scripts/migrate.sh ticketing-service
 
-docker compose -f deployments/docker/docker-compose.yml --env-file "$ENV_FILE" up -d --build auth-service event-service gateway
+docker compose -f deployments/docker/docker-compose.yml --env-file "$ENV_FILE" up -d --build auth-service event-service ticketing-service gateway
 
 echo "Dev infra is up. Gateway: http://localhost:8080/health"

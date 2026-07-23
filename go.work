@@ -5,6 +5,7 @@ use (
 	./apps/gateway
 	./services/auth-service
 	./services/event-service
+	./services/ticketing-service
 	./pkg/logger
 	./pkg/telemetry
 	./pkg/config

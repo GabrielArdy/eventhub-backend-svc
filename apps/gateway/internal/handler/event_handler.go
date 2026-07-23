@@ -320,7 +320,7 @@ func toEventObject(e *eventv1.Event) generated.EventObject {
 	}
 	obj.TicketTypes = &ticketTypes
 	if e.GetLayout() != nil {
-		var data map[string]interface{}
+		var data map[string]any
 		_ = json.Unmarshal(e.GetLayout().GetData(), &data)
 		layoutType := generated.EventLayoutObjectType(e.GetLayout().GetType())
 		obj.Layout = &generated.EventLayoutObject{Type: &layoutType, Data: &data}

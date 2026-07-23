@@ -32,6 +32,8 @@ var bearerProtectedOperations = map[string]bool{
 	"UpdateTicketType": true,
 	"PublishEvent":     true,
 	"CancelEvent":      true,
+	"CreateOrder":      true,
+	"GetOrder":         true,
 }
 
 // organizerOnlyOperations additionally require Role == ORGANIZER — the
