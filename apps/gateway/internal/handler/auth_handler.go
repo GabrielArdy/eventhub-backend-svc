@@ -217,3 +217,55 @@ func (h *AuthHandler) UpdateMe(ctx context.Context, request generated.UpdateMeRe
 	}
 	return generated.UpdateMe200JSONResponse(meBody(me)), nil
 }
+
+// ApproveOrganizerApplication, RejectOrganizerApplication, and
+// UnlockAccount (below) implement FR-ADM-001/002 by exposing RPCs that
+// have existed on auth-service since it was first built — this is new
+// Gateway routing only, no new service, per the Conformist pattern
+// (05-domain-driven-design.md §6): Admin has no independent model of its
+// own here, it just calls auth-service's existing operations.
+func (h *AuthHandler) ApproveOrganizerApplication(ctx context.Context, request generated.ApproveOrganizerApplicationRequestObject) (generated.ApproveOrganizerApplicationResponseObject, error) {
+	resp, err := h.auth.ApproveOrganizerApplication(ctx, &authv1.ApproveOrganizerApplicationRequest{ApplicationId: request.Id})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		if apiErr.HTTPStatus == http.StatusNotFound {
+			return generated.ApproveOrganizerApplication404JSONResponse(errorBody(apiErr)), nil
+		}
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.ApproveOrganizerApplication200JSONResponse{Success: true}
+	out.Data.UserId = &resp.UserId
+	out.Data.OrgId = &resp.OrgId
+	return out, nil
+}
+
+func (h *AuthHandler) RejectOrganizerApplication(ctx context.Context, request generated.RejectOrganizerApplicationRequestObject) (generated.RejectOrganizerApplicationResponseObject, error) {
+	resp, err := h.auth.RejectOrganizerApplication(ctx, &authv1.RejectOrganizerApplicationRequest{
+		ApplicationId: request.Id,
+		Reason:        request.Body.Reason,
+	})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		if apiErr.HTTPStatus == http.StatusNotFound {
+			return generated.RejectOrganizerApplication404JSONResponse(errorBody(apiErr)), nil
+		}
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.RejectOrganizerApplication200JSONResponse{Success: true}
+	out.Data.Rejected = &resp.Rejected
+	return out, nil
+}
+
+func (h *AuthHandler) UnlockAccount(ctx context.Context, request generated.UnlockAccountRequestObject) (generated.UnlockAccountResponseObject, error) {
+	resp, err := h.auth.UnlockAccount(ctx, &authv1.UnlockAccountRequest{UserId: request.Id})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		if apiErr.HTTPStatus == http.StatusNotFound {
+			return generated.UnlockAccount404JSONResponse(errorBody(apiErr)), nil
+		}
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.UnlockAccount200JSONResponse{Success: true}
+	out.Data.Unlocked = &resp.Unlocked
+	return out, nil
+}

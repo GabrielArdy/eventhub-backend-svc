@@ -20,27 +20,30 @@ import (
 // api/gateway/openapi.yaml — RegisterUser/Login/etc. carry `security: []`
 // and are intentionally excluded (08-api-design.md §Endpoint Catalog).
 var bearerProtectedOperations = map[string]bool{
-	"ApplyOrganizer":   true,
-	"GetMe":            true,
-	"UpdateMe":         true,
-	"CreateEvent":      true,
-	"ListEvents":       true,
-	"GetEvent":         true,
-	"UpdateEvent":      true,
-	"SetEventLayout":   true,
-	"AddTicketType":    true,
-	"UpdateTicketType": true,
-	"PublishEvent":     true,
-	"CancelEvent":      true,
-	"CreateOrder":      true,
-	"GetOrder":         true,
-	"InitiatePayment":  true,
-	"GetPayment":       true,
-	"ListMyTickets":    true,
-	"GetTicket":        true,
-	"ValidateTicket":   true,
-	"GetEventReport":   true,
-	"GetPlatformStats": true,
+	"ApplyOrganizer":              true,
+	"GetMe":                       true,
+	"UpdateMe":                    true,
+	"CreateEvent":                 true,
+	"ListEvents":                  true,
+	"GetEvent":                    true,
+	"UpdateEvent":                 true,
+	"SetEventLayout":              true,
+	"AddTicketType":               true,
+	"UpdateTicketType":            true,
+	"PublishEvent":                true,
+	"CancelEvent":                 true,
+	"CreateOrder":                 true,
+	"GetOrder":                    true,
+	"InitiatePayment":             true,
+	"GetPayment":                  true,
+	"ListMyTickets":               true,
+	"GetTicket":                   true,
+	"ValidateTicket":              true,
+	"GetEventReport":              true,
+	"GetPlatformStats":            true,
+	"ApproveOrganizerApplication": true,
+	"RejectOrganizerApplication":  true,
+	"UnlockAccount":               true,
 }
 
 // organizerOnlyOperations additionally require Role == ORGANIZER — the
@@ -61,7 +64,10 @@ var organizerOnlyOperations = map[string]bool{
 // adminOperations additionally require Role == ADMIN — Admin/Finance
 // platform-wide reporting (FR-RPT-004).
 var adminOperations = map[string]bool{
-	"GetPlatformStats": true,
+	"GetPlatformStats":            true,
+	"ApproveOrganizerApplication": true,
+	"RejectOrganizerApplication":  true,
+	"UnlockAccount":               true,
 }
 
 // staffOperations additionally require Role == ORGANIZER or STAFF — the
