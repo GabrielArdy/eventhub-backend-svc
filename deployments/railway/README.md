@@ -68,11 +68,17 @@ into that service's **Variables** tab (raw editor) in the Railway dashboard:
 They use Railway's `${{ServiceName.VAR}}` reference syntax for the shared
 Postgres/Redis plugins (pulls credentials live at deploy time, nothing
 hardcoded) and `<name>.railway.internal` for service-to-service calls.
-`JWT_PRIVATE_KEY_PEM`/`JWT_PUBLIC_KEY_PEM`/`TICKET_QR_SECRET`/`WEBHOOK_SECRET`/
-SMTP+FCM creds are left blank or marked "generate a real one" — the
-`docker-compose.yml` values for these are dev-only placeholders, never reuse
-them here. Railway encrypts service variables; the `.env.example` files
-themselves hold no real secrets, only placeholders.
+`JWT_PRIVATE_KEY_PEM`/`JWT_PUBLIC_KEY_PEM`/`TICKET_QR_SECRET`/SMTP+FCM creds
+are left blank or marked "generate a real one" — the `docker-compose.yml`
+values for these are dev-only placeholders, never reuse them here. Railway
+encrypts service variables; the `.env.example` files themselves hold no real
+secrets, only placeholders.
+
+`payment-service` needs `MIDTRANS_SERVER_KEY` (Sandbox or Production key from
+the Midtrans dashboard, matching `MIDTRANS_IS_PRODUCTION`) — this one **is**
+real key material from day one, not a dev placeholder, since it authenticates
+actual Midtrans Core API calls and signs webhook notifications
+(`internal/adapter/midtrans`, `internal/usecase/process_webhook.go`).
 
 ## Data stores
 
