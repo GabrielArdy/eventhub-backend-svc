@@ -15,16 +15,22 @@ import (
 	pkgoutbox "github.com/eventhub-id/eventhub-backend/pkg/outbox"
 )
 
-// streamName/subjects must match ticketing-service's declaration exactly
-// — JetStream streams are shared infrastructure, not owned per-consumer.
-// This service also ensures the stream exists (idempotent
-// CreateOrUpdateStream) as a defensive measure against dev-up.sh startup
-// ordering, even though ticketing-service is the real owner/declarer.
 const (
-	streamName           = "TICKETING"
-	streamSubject        = "eventhub.ticketing.>"
-	ticketIssuedSubject  = "eventhub.ticketing.TicketIssued"
-	ticketIssuedDurable  = "attendance-ticket-issued"
+	// This service's own outbound stream, for CheckInRecorded — declared
+	// here since attendance-service is the producer for it.
+	ownStreamName    = "ATTENDANCE"
+	ownStreamSubject = "eventhub.attendance.>"
+
+	// ticketingStreamName/Subject must match ticketing-service's
+	// declaration exactly — JetStream streams are shared infrastructure,
+	// not owned per-consumer. This service also ensures it exists
+	// (idempotent CreateOrUpdateStream) as a defensive measure against
+	// dev-up.sh startup ordering, even though ticketing-service is the
+	// real owner/declarer.
+	ticketingStreamName = "TICKETING"
+	ticketingSubject    = "eventhub.ticketing.>"
+	ticketIssuedSubject = "eventhub.ticketing.TicketIssued"
+	ticketIssuedDurable = "attendance-ticket-issued"
 )
 
 type Client struct {
@@ -43,8 +49,14 @@ func Connect(url string) (*Client, error) {
 		return nil, err
 	}
 	if _, err := js.CreateOrUpdateStream(context.Background(), jetstream.StreamConfig{
-		Name:     streamName,
-		Subjects: []string{streamSubject},
+		Name:     ownStreamName,
+		Subjects: []string{ownStreamSubject},
+	}); err != nil {
+		return nil, err
+	}
+	if _, err := js.CreateOrUpdateStream(context.Background(), jetstream.StreamConfig{
+		Name:     ticketingStreamName,
+		Subjects: []string{ticketingSubject},
 	}); err != nil {
 		return nil, err
 	}
@@ -74,7 +86,7 @@ type TicketIssuedPayload struct {
 // Nak-ing (redelivered) on a transient handler error. A malformed payload
 // is Term-ed (never retryable) rather than retried forever.
 func (c *Client) StartTicketIssuedConsumer(ctx context.Context, handle func(context.Context, TicketIssuedPayload) error) (jetstream.ConsumeContext, error) {
-	stream, err := c.js.Stream(ctx, streamName)
+	stream, err := c.js.Stream(ctx, ticketingStreamName)
 	if err != nil {
 		return nil, err
 	}

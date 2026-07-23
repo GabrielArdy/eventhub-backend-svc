@@ -8,6 +8,7 @@ use (
 	./services/ticketing-service
 	./services/payment-service
 	./services/attendance-service
+	./services/reporting-service
 	./pkg/logger
 	./pkg/telemetry
 	./pkg/config

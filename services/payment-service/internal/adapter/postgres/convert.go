@@ -42,6 +42,7 @@ func fromPgTimestamptz(t pgtype.Timestamptz) time.Time {
 func toInsertPaymentParams(p *domain.Payment) sqlc.InsertPaymentParams {
 	return sqlc.InsertPaymentParams{
 		OrderID:        p.OrderID,
+		EventID:        p.EventID,
 		UserID:         p.UserID,
 		Method:         sqlc.PaymentMethod(p.Method),
 		Status:         sqlc.PaymentStatus(p.Status),
@@ -67,6 +68,7 @@ func toDomainPayment(row sqlc.Payment) *domain.Payment {
 	return &domain.Payment{
 		ID:             domain.PaymentID(pgToUUID(row.ID)),
 		OrderID:        row.OrderID,
+		EventID:        row.EventID,
 		UserID:         row.UserID,
 		Method:         domain.PaymentMethod(row.Method),
 		Status:         domain.PaymentStatus(row.Status),

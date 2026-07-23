@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package eventhub.reporting.v1;
+
+option go_package = "github.com/eventhub-id/eventhub-backend/proto/eventhub/reporting/v1;reportingv1";
+
+// ReportingService implements the read-only Analytics & Audit bounded
+// context (05-domain-driven-design.md §6 "Downstream" — Reporting has no
+// synchronous callers dictating its contract; it only ever consumes
+// events). All figures are built from local projections populated by
+// consuming domain events across every other service — never a
+// synchronous fan-out call at report-read time
+// (16-reporting-module.md §6's isolation-from-the-write-path principle,
+// adapted here to an event-sourced projection instead of a read replica,
+// since no replica infra exists in this dev stack).
+service ReportingService {
+  // GetEventReport implements FR-RPT-001/002 (org-owner scoped — enforced
+  // by the caller passing org_id, mirroring every other Conformist-style
+  // ownership check in this codebase).
+  rpc GetEventReport(GetEventReportRequest) returns (EventReportResponse);
+
+  // GetPlatformStats implements FR-RPT-004 (Admin-only).
+  rpc GetPlatformStats(GetPlatformStatsRequest) returns (PlatformStatsResponse);
+}
+
+message GetEventReportRequest {
+  string event_id = 1;
+  string org_id = 2;
+}
+
+message TicketTypeSales {
+  string ticket_type_id = 1;
+  int32 count = 2;
+}
+
+message DailySales {
+  string date = 1; // YYYY-MM-DD
+  int32 count = 2;
+  int64 revenue_idr = 3;
+}
+
+message EventReportResponse {
+  string event_id = 1;
+  int32 ticket_sold = 2;
+  int64 revenue_gross_idr = 3;
+  int64 platform_fee_idr = 4;
+  int64 gateway_fee_idr = 5;
+  int64 revenue_net_idr = 6;
+  int32 checkin_count = 7;
+  repeated TicketTypeSales by_ticket_type = 8;
+  repeated DailySales daily_sales = 9;
+}
+
+message GetPlatformStatsRequest {}
+
+message PlatformStatsResponse {
+  int64 gmv_idr = 1;
+  int32 active_organizer_count = 2;
+  int32 event_count = 3;
+}

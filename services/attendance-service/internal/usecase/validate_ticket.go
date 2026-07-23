@@ -91,6 +91,7 @@ func (uc *ValidateTicketUseCase) Execute(ctx context.Context, in ValidateTicketI
 
 	_ = uc.pub.Publish(ctx, domain.CheckInRecorded{
 		TicketID:    string(current.ID),
+		EventID:     current.EventID,
 		CheckedInAt: current.CheckedInAt.Format(time.RFC3339),
 		StaffID:     in.StaffID,
 	})

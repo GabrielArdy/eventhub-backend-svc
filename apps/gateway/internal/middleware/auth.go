@@ -39,6 +39,8 @@ var bearerProtectedOperations = map[string]bool{
 	"ListMyTickets":    true,
 	"GetTicket":        true,
 	"ValidateTicket":   true,
+	"GetEventReport":   true,
+	"GetPlatformStats": true,
 }
 
 // organizerOnlyOperations additionally require Role == ORGANIZER — the
@@ -53,6 +55,13 @@ var organizerOnlyOperations = map[string]bool{
 	"UpdateTicketType": true,
 	"PublishEvent":     true,
 	"CancelEvent":      true,
+	"GetEventReport":   true,
+}
+
+// adminOperations additionally require Role == ADMIN — Admin/Finance
+// platform-wide reporting (FR-RPT-004).
+var adminOperations = map[string]bool{
+	"GetPlatformStats": true,
 }
 
 // staffOperations additionally require Role == ORGANIZER or STAFF — the
@@ -94,6 +103,13 @@ func JWTAuthForOperations(publicKey *rsa.PublicKey) generated.StrictMiddlewareFu
 				body.Success = false
 				body.Error.Code = "FORBIDDEN"
 				body.Error.Message = "Organizer or staff role required."
+				return nil, echo.NewHTTPError(http.StatusForbidden, body)
+			}
+			if adminOperations[operationID] && claims.Role != "ADMIN" {
+				var body generated.ErrorResponse
+				body.Success = false
+				body.Error.Code = "FORBIDDEN"
+				body.Error.Message = "Admin role required."
 				return nil, echo.NewHTTPError(http.StatusForbidden, body)
 			}
 			reqCtx := context.WithValue(ctx.Request().Context(), reqctx.UserIDKey, claims.Subject)

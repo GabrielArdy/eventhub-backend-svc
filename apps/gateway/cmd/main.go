@@ -35,12 +35,13 @@ type Config struct {
 	TicketingServiceAddr  string `env:"TICKETING_SERVICE_ADDR" envRequired:"true"`
 	PaymentServiceAddr    string `env:"PAYMENT_SERVICE_ADDR" envRequired:"true"`
 	AttendanceServiceAddr string `env:"ATTENDANCE_SERVICE_ADDR" envRequired:"true"`
+	ReportingServiceAddr  string `env:"REPORTING_SERVICE_ADDR" envRequired:"true"`
 	JWTPublicKeyPEM       string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
 }
 
 // serverHandler composes every per-resource handler into the single
 // StrictServerInterface oapi-codegen generates from the whole spec — the
-// method sets don't overlap, so embedding all six satisfies it via
+// method sets don't overlap, so embedding all seven satisfies it via
 // promotion without a combined handler package.
 type serverHandler struct {
 	*handler.AuthHandler
@@ -49,6 +50,7 @@ type serverHandler struct {
 	*handler.PaymentHandler
 	*handler.TicketHandler
 	*handler.AttendanceHandler
+	*handler.ReportingHandler
 }
 
 var _ generated.StrictServerInterface = (*serverHandler)(nil)
@@ -101,6 +103,12 @@ func main() {
 	}
 	defer attendanceClient.Close()
 
+	reportingClient, err := grpcclient.NewReportingServiceClient(cfg.ReportingServiceAddr)
+	if err != nil {
+		logger.Fatal(ctx, log, "failed to dial reporting-service", "error", err)
+	}
+	defer reportingClient.Close()
+
 	si := &serverHandler{
 		AuthHandler:       handler.NewAuthHandler(authClient),
 		EventHandler:      handler.NewEventHandler(eventClient),
@@ -108,6 +116,7 @@ func main() {
 		PaymentHandler:    handler.NewPaymentHandler(paymentClient),
 		TicketHandler:     handler.NewTicketHandler(ticketClient),
 		AttendanceHandler: handler.NewAttendanceHandler(attendanceClient),
+		ReportingHandler:  handler.NewReportingHandler(reportingClient),
 	}
 	strictHandler := generated.NewStrictHandler(si, []generated.StrictMiddlewareFunc{
 		appmiddleware.JWTAuthForOperations(publicKey),

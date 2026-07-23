@@ -52,6 +52,7 @@ type GatewayInstructions struct {
 type Payment struct {
 	ID             PaymentID
 	OrderID        string
+	EventID        string // fetched from ticketing-service's OrderInfo at initiation — needed by reporting-service to attribute revenue to an event
 	UserID         string
 	Method         PaymentMethod
 	Status         PaymentStatus
@@ -63,9 +64,10 @@ type Payment struct {
 	UpdatedAt      time.Time
 }
 
-func NewPayment(orderID, userID string, method PaymentMethod, fees FeeBreakdown, instructions GatewayInstructions, now time.Time) *Payment {
+func NewPayment(orderID, eventID, userID string, method PaymentMethod, fees FeeBreakdown, instructions GatewayInstructions, now time.Time) *Payment {
 	return &Payment{
 		OrderID:        orderID,
+		EventID:        eventID,
 		UserID:         userID,
 		Method:         method,
 		Status:         StatusWaitingPayment,

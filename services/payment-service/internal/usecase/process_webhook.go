@@ -80,10 +80,14 @@ func (uc *ProcessWebhookUseCase) Execute(ctx context.Context, in ProcessWebhookI
 			return false, err
 		}
 		_ = uc.pub.Publish(ctx, domain.PaymentSucceeded{
-			PaymentID: string(payment.ID),
-			OrderID:   payment.OrderID,
-			UserID:    payment.UserID,
-			Total:     payment.Fees.NetAmount.AmountIDR(),
+			PaymentID:   string(payment.ID),
+			OrderID:     payment.OrderID,
+			EventID:     payment.EventID,
+			UserID:      payment.UserID,
+			GrossAmount: payment.Fees.GrossAmount.AmountIDR(),
+			PlatformFee: payment.Fees.PlatformFee.AmountIDR(),
+			GatewayFee:  payment.Fees.GatewayFee.AmountIDR(),
+			Total:       payment.Fees.NetAmount.AmountIDR(),
 		})
 	default: // deny, cancel, expire, or anything unrecognized
 		if err := payment.MarkFailed(now); err != nil {

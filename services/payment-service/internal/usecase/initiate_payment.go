@@ -66,7 +66,7 @@ func (uc *InitiatePaymentUseCase) Execute(ctx context.Context, in InitiatePaymen
 		return nil, err
 	}
 
-	payment := domain.NewPayment(in.OrderID, in.UserID, method, fees, instructions, uc.clock.Now())
+	payment := domain.NewPayment(in.OrderID, orderInfo.EventID, in.UserID, method, fees, instructions, uc.clock.Now())
 	if err := uc.payments.Insert(ctx, payment); err != nil {
 		return nil, err
 	}

@@ -7,12 +7,19 @@ type DomainEvent interface {
 }
 
 // PaymentSucceeded is consumed by notification-service (ticket
-// confirmation email) and reporting-service.
+// confirmation email) and reporting-service. The fee breakdown fields are
+// included beyond the doc's "(key fields)" listing since reporting-service
+// needs them to compute revenue_net_idr without a synchronous call back
+// into payment-service (FR-RPT-001).
 type PaymentSucceeded struct {
-	PaymentID string
-	OrderID   string
-	UserID    string
-	Total     int64
+	PaymentID   string
+	OrderID     string
+	EventID     string
+	UserID      string
+	GrossAmount int64
+	PlatformFee int64
+	GatewayFee  int64
+	Total       int64
 }
 
 func (PaymentSucceeded) EventType() string { return "PaymentSucceeded" }

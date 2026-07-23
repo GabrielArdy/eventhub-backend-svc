@@ -18,6 +18,15 @@ type Publisher struct {
 
 var _ pkgoutbox.EventPublisher = (*Publisher)(nil)
 
+// JetStream requires a stream covering a subject to exist before Publish
+// will succeed, so this service declares its own stream up front rather
+// than depending on some other service to have created it first
+// (mirrors ticketing-service's identical declaration).
+const (
+	streamName    = "EVENT"
+	streamSubject = "eventhub.event.>"
+)
+
 func Connect(url string) (*Publisher, error) {
 	nc, err := nats.Connect(url)
 	if err != nil {
@@ -25,6 +34,12 @@ func Connect(url string) (*Publisher, error) {
 	}
 	js, err := jetstream.New(nc)
 	if err != nil {
+		return nil, err
+	}
+	if _, err := js.CreateOrUpdateStream(context.Background(), jetstream.StreamConfig{
+		Name:     streamName,
+		Subjects: []string{streamSubject},
+	}); err != nil {
 		return nil, err
 	}
 	return &Publisher{js: js}, nil
