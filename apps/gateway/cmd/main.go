@@ -23,6 +23,7 @@ import (
 	"github.com/eventhub-id/eventhub-backend/pkg/logger"
 
 	generated "github.com/eventhub-id/eventhub-backend/apps/gateway/generated/openapi"
+	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/docs"
 	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/grpcclient"
 	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/handler"
 	appmiddleware "github.com/eventhub-id/eventhub-backend/apps/gateway/internal/middleware"
@@ -38,6 +39,11 @@ type Config struct {
 	ReportingServiceAddr    string `env:"REPORTING_SERVICE_ADDR" envRequired:"true"`
 	NotificationServiceAddr string `env:"NOTIFICATION_SERVICE_ADDR" envRequired:"true"`
 	JWTPublicKeyPEM         string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
+	// EnableAPIDocs gates the self-hosted Swagger UI (/docs) and raw spec
+	// (/openapi.yaml) — on by default since this is the public REST
+	// contract anyway (not internal-only), but left as a real toggle for
+	// deployments that want it off.
+	EnableAPIDocs bool `env:"ENABLE_API_DOCS" envDefault:"true"`
 }
 
 // serverHandler composes every per-resource handler into the single
@@ -144,6 +150,11 @@ func main() {
 
 	api := e.Group("/api/v1")
 	generated.RegisterHandlers(api, strictHandler)
+
+	if cfg.EnableAPIDocs {
+		docs.Register(e)
+		log.Info("API docs enabled", "path", "/docs")
+	}
 
 	go func() {
 		log.Info("gateway listening", "port", cfg.HTTPPort)
