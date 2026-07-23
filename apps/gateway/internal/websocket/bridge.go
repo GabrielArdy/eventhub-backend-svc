@@ -34,7 +34,7 @@ func (b *Bridge) Start(ctx context.Context) ([]jetstream.ConsumeContext, error) 
 	var ccs []jetstream.ConsumeContext
 
 	cc, err := b.nats.StartSeatLockedConsumer(ctx, func(ctx context.Context, p gatewaynats.SeatLockedPayload) error {
-		return b.broadcastJSON("seatmap:"+p.EventID, p)
+		return b.broadcastEvent("seatmap:"+p.EventID, "seat_locked", p)
 	})
 	if err != nil {
 		return nil, err
@@ -42,7 +42,7 @@ func (b *Bridge) Start(ctx context.Context) ([]jetstream.ConsumeContext, error) 
 	ccs = append(ccs, cc)
 
 	cc, err = b.nats.StartSeatReleasedConsumer(ctx, func(ctx context.Context, p gatewaynats.SeatReleasedPayload) error {
-		return b.broadcastJSON("seatmap:"+p.EventID, p)
+		return b.broadcastEvent("seatmap:"+p.EventID, "seat_released", p)
 	})
 	if err != nil {
 		return nil, err
@@ -50,7 +50,7 @@ func (b *Bridge) Start(ctx context.Context) ([]jetstream.ConsumeContext, error) 
 	ccs = append(ccs, cc)
 
 	cc, err = b.nats.StartSeatSoldConsumer(ctx, func(ctx context.Context, p gatewaynats.SeatSoldPayload) error {
-		return b.broadcastJSON("seatmap:"+p.EventID, p)
+		return b.broadcastEvent("seatmap:"+p.EventID, "seat_sold", p)
 	})
 	if err != nil {
 		return nil, err
@@ -58,7 +58,7 @@ func (b *Bridge) Start(ctx context.Context) ([]jetstream.ConsumeContext, error) 
 	ccs = append(ccs, cc)
 
 	cc, err = b.nats.StartCheckInRecordedConsumer(ctx, func(ctx context.Context, p gatewaynats.CheckInRecordedPayload) error {
-		if err := b.broadcastJSON("checkin:"+p.EventID, p); err != nil {
+		if err := b.broadcastEvent("checkin:"+p.EventID, "checkin_recorded", p); err != nil {
 			return err
 		}
 		return b.pushDashboard(ctx, p.EventID)
@@ -95,8 +95,17 @@ func (b *Bridge) Start(ctx context.Context) ([]jetstream.ConsumeContext, error) 
 	return ccs, nil
 }
 
-func (b *Bridge) broadcastJSON(room string, v any) error {
-	payload, err := json.Marshal(v)
+// message is the envelope every WebSocket broadcast is wrapped in — a
+// `type` discriminator plus the room-specific payload, so a frontend
+// client can dispatch on msg.type instead of sniffing which fields are
+// present to guess which of several possible payload shapes it received.
+type message struct {
+	Type string `json:"type"`
+	Data any    `json:"data"`
+}
+
+func (b *Bridge) broadcastEvent(room, eventType string, v any) error {
+	payload, err := json.Marshal(message{Type: eventType, Data: v})
 	if err != nil {
 		return err
 	}
@@ -122,5 +131,5 @@ func (b *Bridge) pushDashboard(ctx context.Context, eventID string) error {
 	if err != nil {
 		return err
 	}
-	return b.broadcastJSON("dashboard:"+eventID, report)
+	return b.broadcastEvent("dashboard:"+eventID, "dashboard_update", report)
 }

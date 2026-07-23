@@ -1700,11 +1700,13 @@ paths:
       operationId: processWebhook
       security: []
       description: >
-        Called directly by the payment gateway (mocked — see
-        services/payment-service/internal/adapter/mockgateway), never by a
-        client. Signature verified via X-Callback-Token
-        (11-payment-module.md §7); the raw body bytes are forwarded
-        unparsed so the HMAC check runs against exactly what was received.
+        Called directly by Midtrans, never by a client app. Signature
+        verification happens on the body itself (Midtrans's signature_key
+        field, SHA512 of order_id+status_code+gross_amount+ServerKey —
+        see services/payment-service/internal/usecase/process_webhook.go),
+        not the X-Callback-Token header below; the raw body bytes are
+        forwarded unparsed either way so that check runs against exactly
+        what was received.
       parameters:
         - name: gateway
           in: path

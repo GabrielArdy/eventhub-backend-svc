@@ -88,11 +88,17 @@ func consume[T any](ctx context.Context, js jetstream.JetStream, streamName, sub
 	})
 }
 
+// SeatLockedPayload, SeatReleasedPayload, SeatSoldPayload, and
+// CheckInRecordedPayload below carry explicit json tags (snake_case,
+// matching the REST API's convention) since bridge.go re-marshals these
+// same structs verbatim as the WebSocket broadcast payload for the
+// seatmap:*/checkin:* rooms — this is the wire contract a frontend
+// client actually sees, not just an internal NATS decode shape.
 type SeatLockedPayload struct {
-	EventID   string
-	SeatID    string
-	OrderID   string
-	ExpiresAt time.Time
+	EventID   string    `json:"event_id"`
+	SeatID    string    `json:"seat_id"`
+	OrderID   string    `json:"order_id"`
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 func (c *Client) StartSeatLockedConsumer(ctx context.Context, handle func(context.Context, SeatLockedPayload) error) (jetstream.ConsumeContext, error) {
@@ -100,8 +106,8 @@ func (c *Client) StartSeatLockedConsumer(ctx context.Context, handle func(contex
 }
 
 type SeatReleasedPayload struct {
-	EventID string
-	SeatID  string
+	EventID string `json:"event_id"`
+	SeatID  string `json:"seat_id"`
 }
 
 func (c *Client) StartSeatReleasedConsumer(ctx context.Context, handle func(context.Context, SeatReleasedPayload) error) (jetstream.ConsumeContext, error) {
@@ -109,9 +115,9 @@ func (c *Client) StartSeatReleasedConsumer(ctx context.Context, handle func(cont
 }
 
 type SeatSoldPayload struct {
-	EventID string
-	SeatID  string
-	OrderID string
+	EventID string `json:"event_id"`
+	SeatID  string `json:"seat_id"`
+	OrderID string `json:"order_id"`
 }
 
 func (c *Client) StartSeatSoldConsumer(ctx context.Context, handle func(context.Context, SeatSoldPayload) error) (jetstream.ConsumeContext, error) {
@@ -119,10 +125,10 @@ func (c *Client) StartSeatSoldConsumer(ctx context.Context, handle func(context.
 }
 
 type CheckInRecordedPayload struct {
-	TicketID    string
-	EventID     string
-	CheckedInAt string
-	StaffID     string
+	TicketID    string `json:"ticket_id"`
+	EventID     string `json:"event_id"`
+	CheckedInAt string `json:"checked_in_at"`
+	StaffID     string `json:"staff_id"`
 }
 
 func (c *Client) StartCheckInRecordedConsumer(ctx context.Context, handle func(context.Context, CheckInRecordedPayload) error) (jetstream.ConsumeContext, error) {
