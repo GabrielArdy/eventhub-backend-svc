@@ -46,24 +46,33 @@ below just work.
 
 ## Environment variables
 
-Same variables as `docker-compose.yml`, with Docker Compose's `service:port`
-DNS swapped for Railway's `service.railway.internal:port`:
+`docker-compose.yml` hardcodes every var inline in its own `environment:`
+blocks — none of that carries over to Railway, since Railway never reads
+`docker-compose.yml` at all (each service is its own build/deploy unit, per
+the settings above). Every service that needs env vars ships a matching
+`.env.example` next to its Dockerfile/`railway.json`
+(`services/*/.env.example`, `apps/gateway/.env.example`) — copy its contents
+into that service's **Variables** tab (raw editor) in the Railway dashboard:
 
-| Service | Key vars |
+| Service | `.env.example` |
 |---|---|
-| auth-service | `DATABASE_URL`, `REDIS_URL`, `NATS_URL`, `GRPC_PORT=:9001`, `JWT_PRIVATE_KEY_PEM` |
-| event-service | `DATABASE_URL`, `NATS_URL`, `GRPC_PORT=:9002` |
-| ticketing-service | `DATABASE_URL`, `REDIS_URL`, `NATS_URL`, `EVENT_SERVICE_ADDR=event-service.railway.internal:9002`, `TICKET_QR_SECRET`, `GRPC_PORT=:9003` |
-| payment-service | `DATABASE_URL`, `NATS_URL`, `TICKETING_SERVICE_ADDR=ticketing-service.railway.internal:9003`, `WEBHOOK_SECRET`, `GRPC_PORT=:9004` |
-| attendance-service | `DATABASE_URL`, `NATS_URL`, `GRPC_PORT=:9005` |
-| reporting-service | `DATABASE_URL`, `NATS_URL`, `GRPC_PORT=:9006` |
-| notification-service | `DATABASE_URL`, `NATS_URL`, `AUTH_SERVICE_ADDR=auth-service.railway.internal:9001`, `APP_BASE_URL`, `SMTP_*`, `FCM_SERVER_KEY`, `GRPC_PORT=:9007` |
-| gateway | `HTTP_PORT=:8080`, every `*_SERVICE_ADDR` pointing at `*.railway.internal`, `JWT_PUBLIC_KEY_PEM` |
+| auth-service | `services/auth-service/.env.example` |
+| event-service | `services/event-service/.env.example` |
+| ticketing-service | `services/ticketing-service/.env.example` |
+| payment-service | `services/payment-service/.env.example` |
+| attendance-service | `services/attendance-service/.env.example` |
+| reporting-service | `services/reporting-service/.env.example` |
+| notification-service | `services/notification-service/.env.example` |
+| gateway | `apps/gateway/.env.example` |
 
-`JWT_PRIVATE_KEY_PEM`/`JWT_PUBLIC_KEY_PEM`/`TICKET_QR_SECRET`/`WEBHOOK_SECRET`
-are dev-only static values in `docker-compose.yml` — generate real ones for
-Railway and store them as that service's Railway **variables** (Railway
-encrypts these; never commit real values).
+They use Railway's `${{ServiceName.VAR}}` reference syntax for the shared
+Postgres/Redis plugins (pulls credentials live at deploy time, nothing
+hardcoded) and `<name>.railway.internal` for service-to-service calls.
+`JWT_PRIVATE_KEY_PEM`/`JWT_PUBLIC_KEY_PEM`/`TICKET_QR_SECRET`/`WEBHOOK_SECRET`/
+SMTP+FCM creds are left blank or marked "generate a real one" — the
+`docker-compose.yml` values for these are dev-only placeholders, never reuse
+them here. Railway encrypts service variables; the `.env.example` files
+themselves hold no real secrets, only placeholders.
 
 ## Data stores
 
