@@ -10,11 +10,15 @@ ENV_FILE="deployments/docker/.env"
 if [ ! -f "$ENV_FILE" ]; then
     echo "Generating dev-only RS256 key pair..."
     TMP_KEY=$(mktemp)
+    TMP_PUB=$(mktemp)
     openssl genrsa -out "$TMP_KEY" 2048 >/dev/null 2>&1
-    PEM=$(cat "$TMP_KEY")
-    rm -f "$TMP_KEY"
+    openssl rsa -in "$TMP_KEY" -pubout -out "$TMP_PUB" >/dev/null 2>&1
+    PRIVATE_PEM=$(cat "$TMP_KEY")
+    PUBLIC_PEM=$(cat "$TMP_PUB")
+    rm -f "$TMP_KEY" "$TMP_PUB"
     {
-        echo "JWT_PRIVATE_KEY_PEM=\"$PEM\""
+        echo "JWT_PRIVATE_KEY_PEM=\"$PRIVATE_PEM\""
+        echo "JWT_PUBLIC_KEY_PEM=\"$PUBLIC_PEM\""
     } > "$ENV_FILE"
 fi
 
@@ -26,5 +30,8 @@ until docker compose -f deployments/docker/docker-compose.yml exec -T postgres p
 done
 
 ./scripts/migrate.sh auth-service
+./scripts/migrate.sh event-service
 
-echo "Dev infra is up. Run 'go run ./services/auth-service/cmd' with DATABASE_URL/REDIS_URL/JWT_PRIVATE_KEY_PEM set to start auth-service locally."
+docker compose -f deployments/docker/docker-compose.yml --env-file "$ENV_FILE" up -d --build auth-service event-service gateway
+
+echo "Dev infra is up. Gateway: http://localhost:8080/health"

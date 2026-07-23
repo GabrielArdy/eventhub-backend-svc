@@ -60,7 +60,7 @@ func (uc *LoginUseCase) Execute(ctx context.Context, in LoginInput) (*LoginOutpu
 	now := uc.clock.Now()
 	if err := user.CheckLoginAllowed(now); err != nil {
 		if apperrors.Is(err, domain.ErrAccountLocked) {
-			return nil, apperrors.ErrAccountLocked
+			return nil, &apperrors.AccountLockedError{LockedUntil: *user.LockedUntil}
 		}
 		return nil, apperrors.ErrAccountNotVerified
 	}
@@ -77,7 +77,7 @@ func (uc *LoginUseCase) Execute(ctx context.Context, in LoginInput) (*LoginOutpu
 				Email:       email.String(),
 				LockedUntil: lockedUntil.Format(time.RFC3339),
 			})
-			return nil, apperrors.ErrAccountLocked
+			return nil, &apperrors.AccountLockedError{LockedUntil: *lockedUntil}
 		}
 		return nil, apperrors.ErrInvalidCredentials
 	}

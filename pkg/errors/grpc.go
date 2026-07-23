@@ -33,6 +33,20 @@ func ToGRPCStatus(err error) error {
 		return status.Error(codes.FailedPrecondition, "ORGANIZER_APPLICATION_PENDING")
 	case Is(err, ErrOrganizerNotVerified):
 		return status.Error(codes.PermissionDenied, "ORGANIZER_NOT_VERIFIED")
+	case Is(err, ErrTooManyTicketTypes):
+		return status.Error(codes.FailedPrecondition, "TICKET_TYPE_LIMIT_EXCEEDED")
+	case Is(err, ErrEventNotDraft):
+		return status.Error(codes.FailedPrecondition, "EVENT_NOT_DRAFT")
+	case Is(err, ErrEventNotEditable):
+		return status.Error(codes.FailedPrecondition, "EDIT_LOCKED")
+	case Is(err, ErrEventNotPublished):
+		return status.Error(codes.FailedPrecondition, "EVENT_NOT_PUBLISHED")
+	case Is(err, ErrEventIncomplete):
+		return status.Error(codes.FailedPrecondition, "INCOMPLETE_EVENT")
+	case Is(err, ErrCapacityExceeded):
+		return status.Error(codes.FailedPrecondition, "CAPACITY_EXCEEDED")
+	case Is(err, ErrTicketTypeNotFound):
+		return status.Error(codes.NotFound, "TICKET_TYPE_NOT_FOUND")
 	case Is(err, ErrNotFound):
 		return status.Error(codes.NotFound, "NOT_FOUND")
 	case Is(err, ErrUnauthorized):

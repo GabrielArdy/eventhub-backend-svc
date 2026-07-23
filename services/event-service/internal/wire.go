@@ -1,0 +1,90 @@
+// internal/wire.go — explicit dependency construction, no DI framework
+// (07-backend-architecture.md §4).
+package internal
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/eventhub-id/eventhub-backend/pkg/config"
+	pkgoutbox "github.com/eventhub-id/eventhub-backend/pkg/outbox"
+	"github.com/eventhub-id/eventhub-backend/services/event-service/generated/sqlc"
+	eventgrpc "github.com/eventhub-id/eventhub-backend/services/event-service/internal/adapter/grpc"
+	"github.com/eventhub-id/eventhub-backend/services/event-service/internal/adapter/nats"
+	eventoutbox "github.com/eventhub-id/eventhub-backend/services/event-service/internal/adapter/outbox"
+	"github.com/eventhub-id/eventhub-backend/services/event-service/internal/adapter/postgres"
+	"github.com/eventhub-id/eventhub-backend/services/event-service/internal/usecase"
+)
+
+// Config is event-service's environment-bound configuration
+// (pkg/config §MustLoad, 06-monorepo-structure.md §3.4).
+type Config struct {
+	DatabaseURL  string `env:"DATABASE_URL" envRequired:"true"`
+	NATSURL      string `env:"NATS_URL" envDefault:"nats://localhost:4222"`
+	GRPCPort     string `env:"GRPC_PORT" envDefault:":9002"`
+	OTLPEndpoint string `env:"OTLP_ENDPOINT" envDefault:""`
+}
+
+func LoadConfig() Config {
+	return config.MustLoad[Config]()
+}
+
+// clockAdapter implements port.Clock — the real system clock, injected
+// explicitly rather than called directly, so use cases stay testable with
+// a fixed time (18-testing-architecture.md).
+type clockAdapter struct{}
+
+func (clockAdapter) Now() time.Time { return time.Now() }
+
+// App holds every constructed dependency for the service's lifetime.
+type App struct {
+	Handler  *eventgrpc.EventHandler
+	Relay    *pkgoutbox.Relay
+	Shutdown func(context.Context) error
+}
+
+func BuildApp(ctx context.Context, cfg Config) (*App, error) {
+	pool, err := postgres.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("build app: %w", err)
+	}
+
+	queries := sqlc.New(pool)
+	eventRepo := postgres.NewEventRepository(pool, queries)
+	outboxStore := postgres.NewOutboxStore(queries)
+	outboxPublisher := eventoutbox.NewPublisher(pkgoutbox.NewPublisher(outboxStore))
+	clock := clockAdapter{}
+
+	createEventUC := usecase.NewCreateEventUseCase(eventRepo, clock)
+	getEventUC := usecase.NewGetEventUseCase(eventRepo)
+	listEventsUC := usecase.NewListEventsUseCase(eventRepo)
+	updateEventUC := usecase.NewUpdateEventUseCase(eventRepo, clock)
+	setLayoutUC := usecase.NewSetLayoutUseCase(eventRepo, clock)
+	addTicketTypeUC := usecase.NewAddTicketTypeUseCase(eventRepo, outboxPublisher, clock)
+	updateTicketTypeUC := usecase.NewUpdateTicketTypeUseCase(eventRepo, clock)
+	publishEventUC := usecase.NewPublishEventUseCase(eventRepo, outboxPublisher, clock)
+	cancelEventUC := usecase.NewCancelEventUseCase(eventRepo, outboxPublisher, clock)
+
+	handler := eventgrpc.NewEventHandler(
+		createEventUC, getEventUC, listEventsUC, updateEventUC,
+		setLayoutUC, addTicketTypeUC, updateTicketTypeUC,
+		publishEventUC, cancelEventUC,
+	)
+
+	var relay *pkgoutbox.Relay
+	natsPublisher, err := nats.Connect(cfg.NATSURL)
+	if err == nil {
+		relaySource := postgres.NewOutboxRelaySource(queries)
+		relay = pkgoutbox.NewRelay(relaySource, natsPublisher, "eventhub.event")
+	}
+
+	return &App{
+		Handler: handler,
+		Relay:   relay,
+		Shutdown: func(ctx context.Context) error {
+			pool.Close()
+			return nil
+		},
+	}, nil
+}

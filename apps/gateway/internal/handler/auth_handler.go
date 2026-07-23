@@ -1,0 +1,219 @@
+// Package handler implements one file per REST resource, thin
+// (06-monorepo-structure.md §3.1) — deserialize (already done by the
+// generated strict-server layer), call exactly one gRPC client method,
+// map the response/error, done.
+package handler
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/labstack/echo/v4"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
+
+	authv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/auth/v1"
+
+	generated "github.com/eventhub-id/eventhub-backend/apps/gateway/generated/openapi"
+	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/grpcclient"
+	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/reqctx"
+)
+
+const refreshTokenCookieName = "refresh_token"
+
+type AuthHandler struct {
+	auth *grpcclient.AuthServiceClient
+}
+
+func NewAuthHandler(auth *grpcclient.AuthServiceClient) *AuthHandler {
+	return &AuthHandler{auth: auth}
+}
+
+func (h *AuthHandler) RegisterUser(ctx context.Context, request generated.RegisterUserRequestObject) (generated.RegisterUserResponseObject, error) {
+	resp, err := h.auth.Register(ctx, &authv1.RegisterRequest{
+		FullName: request.Body.FullName,
+		Email:    string(request.Body.Email),
+		Password: request.Body.Password,
+		Role:     string(request.Body.Role),
+	})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		switch apiErr.HTTPStatus {
+		case http.StatusBadRequest:
+			return generated.RegisterUser400JSONResponse(errorBody(apiErr)), nil
+		case http.StatusConflict:
+			return generated.RegisterUser409JSONResponse(errorBody(apiErr)), nil
+		default:
+			return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+		}
+	}
+	out := generated.RegisterUser201JSONResponse{}
+	out.Data.UserId = &resp.UserId
+	return out, nil
+}
+
+func (h *AuthHandler) VerifyEmail(ctx context.Context, request generated.VerifyEmailRequestObject) (generated.VerifyEmailResponseObject, error) {
+	resp, err := h.auth.VerifyEmail(ctx, &authv1.VerifyEmailRequest{Token: request.Body.Token})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		if apiErr.HTTPStatus == http.StatusUnauthorized {
+			return generated.VerifyEmail401JSONResponse(errorBody(apiErr)), nil
+		}
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.VerifyEmail200JSONResponse{}
+	out.Data.Verified = &resp.Verified
+	return out, nil
+}
+
+func (h *AuthHandler) Login(ctx context.Context, request generated.LoginRequestObject) (generated.LoginResponseObject, error) {
+	var trailer metadata.MD
+	resp, err := h.auth.Login(ctx, &authv1.LoginRequest{
+		Email:    string(request.Body.Email),
+		Password: request.Body.Password,
+	}, grpc.Trailer(&trailer))
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		switch apiErr.HTTPStatus {
+		case http.StatusUnauthorized:
+			return generated.Login401JSONResponse(errorBody(apiErr)), nil
+		case http.StatusLocked:
+			out := generated.Login423JSONResponse{Body: errorBody(apiErr)}
+			if vals := trailer.Get("x-lockout-until"); len(vals) > 0 {
+				if t, parseErr := time.Parse(time.RFC3339, vals[0]); parseErr == nil {
+					out.Headers.XLockoutUntil = &t
+				}
+			}
+			return out, nil
+		default:
+			return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+		}
+	}
+
+	out := generated.Login200JSONResponse{}
+	out.Body.Data.AccessToken = &resp.AccessToken
+	expiresIn := int(resp.ExpiresInSeconds)
+	out.Body.Data.ExpiresInSeconds = &expiresIn
+	out.Body.Data.UserId = &resp.UserId
+	out.Body.Data.Role = &resp.Role
+	cookie := refreshTokenCookie(resp.RefreshToken, 7*24*time.Hour)
+	setCookie := cookie.String()
+	out.Headers.SetCookie = &setCookie
+	return out, nil
+}
+
+func (h *AuthHandler) RefreshToken(ctx context.Context, request generated.RefreshTokenRequestObject) (generated.RefreshTokenResponseObject, error) {
+	resp, err := h.auth.RefreshToken(ctx, &authv1.RefreshTokenRequest{RefreshToken: request.Params.RefreshToken})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		if apiErr.HTTPStatus == http.StatusUnauthorized {
+			return generated.RefreshToken401JSONResponse(errorBody(apiErr)), nil
+		}
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+
+	out := generated.RefreshToken200JSONResponse{}
+	out.Body.Data.AccessToken = &resp.AccessToken
+	expiresIn := int(resp.ExpiresInSeconds)
+	out.Body.Data.ExpiresInSeconds = &expiresIn
+	cookie := refreshTokenCookie(resp.RefreshToken, 7*24*time.Hour)
+	setCookie := cookie.String()
+	out.Headers.SetCookie = &setCookie
+	return out, nil
+}
+
+func (h *AuthHandler) ForgotPassword(ctx context.Context, request generated.ForgotPasswordRequestObject) (generated.ForgotPasswordResponseObject, error) {
+	resp, err := h.auth.ForgotPassword(ctx, &authv1.ForgotPasswordRequest{Email: string(request.Body.Email)})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.ForgotPassword200JSONResponse{}
+	out.Data.Sent = &resp.Sent
+	return out, nil
+}
+
+func (h *AuthHandler) ResetPassword(ctx context.Context, request generated.ResetPasswordRequestObject) (generated.ResetPasswordResponseObject, error) {
+	resp, err := h.auth.ResetPassword(ctx, &authv1.ResetPasswordRequest{
+		Token:       request.Body.Token,
+		NewPassword: request.Body.NewPassword,
+	})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		if apiErr.HTTPStatus == http.StatusUnauthorized {
+			return generated.ResetPassword401JSONResponse(errorBody(apiErr)), nil
+		}
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.ResetPassword200JSONResponse{}
+	out.Data.Reset = &resp.Reset_
+	return out, nil
+}
+
+// ApplyOrganizer requires an authenticated END_USER — the caller's user_id
+// is populated into ctx by pkg/httpmiddleware.JWTAuth upstream and read
+// here via echo.Context (bridged in main.go's route registration).
+func (h *AuthHandler) ApplyOrganizer(ctx context.Context, request generated.ApplyOrganizerRequestObject) (generated.ApplyOrganizerResponseObject, error) {
+	userID, _ := ctx.Value(reqctx.UserIDKey).(string)
+	resp, err := h.auth.ApplyOrganizer(ctx, &authv1.ApplyOrganizerRequest{
+		UserId:              userID,
+		OrganizationName:    request.Body.OrganizationName,
+		IdentityDocumentUrl: request.Body.IdentityDocumentUrl,
+	})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		switch apiErr.HTTPStatus {
+		case http.StatusUnauthorized:
+			return generated.ApplyOrganizer401JSONResponse(errorBody(apiErr)), nil
+		case http.StatusConflict:
+			return generated.ApplyOrganizer409JSONResponse(errorBody(apiErr)), nil
+		default:
+			return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+		}
+	}
+	out := generated.ApplyOrganizer201JSONResponse{}
+	out.Data.ApplicationId = &resp.ApplicationId
+	status := generated.ApplyOrganizerResponseDataStatus(resp.Status)
+	out.Data.Status = &status
+	return out, nil
+}
+
+func (h *AuthHandler) GetMe(ctx context.Context, request generated.GetMeRequestObject) (generated.GetMeResponseObject, error) {
+	userID, _ := ctx.Value(reqctx.UserIDKey).(string)
+	resp, err := h.auth.GetMe(ctx, &authv1.GetMeRequest{UserId: userID})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		if apiErr.HTTPStatus == http.StatusUnauthorized {
+			return generated.GetMe401JSONResponse(errorBody(apiErr)), nil
+		}
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	return generated.GetMe200JSONResponse(meBody(resp)), nil
+}
+
+func (h *AuthHandler) UpdateMe(ctx context.Context, request generated.UpdateMeRequestObject) (generated.UpdateMeResponseObject, error) {
+	userID, _ := ctx.Value(reqctx.UserIDKey).(string)
+	req := &authv1.UpdateMeRequest{UserId: userID}
+	if request.Body.FullName != nil {
+		req.FullName = *request.Body.FullName
+	}
+	if request.Body.AvatarUrl != nil {
+		req.AvatarUrl = *request.Body.AvatarUrl
+	}
+	if _, err := h.auth.UpdateMe(ctx, req); err != nil {
+		apiErr := mapGRPCError(err)
+		if apiErr.HTTPStatus == http.StatusUnauthorized {
+			return generated.UpdateMe401JSONResponse(errorBody(apiErr)), nil
+		}
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	// UpdateMe's gRPC response only echoes the updated fields; fetch the
+	// full profile so the REST response matches GetMe's shape exactly.
+	me, err := h.auth.GetMe(ctx, &authv1.GetMeRequest{UserId: userID})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	return generated.UpdateMe200JSONResponse(meBody(me)), nil
+}

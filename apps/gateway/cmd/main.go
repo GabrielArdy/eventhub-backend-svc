@@ -1,13 +1,17 @@
 // apps/gateway is the API Gateway — the only component that speaks
 // REST/WebSocket to the outside world (06-monorepo-structure.md §3.1).
-// This is a minimal shell: health check + JWT middleware wiring only.
-// The full REST surface (api/gateway/openapi.yaml + oapi-codegen handlers,
-// 08-api-design.md) is scaffolded per-endpoint as each backend service
-// lands, starting with auth-service's /auth/* routes.
+// The public REST surface is generated from api/gateway/openapi.yaml
+// (08-api-design.md); handlers are added per-endpoint as each backend
+// service lands. /auth/* and /organizer/events/* are complete slices.
 package main
 
 import (
 	"context"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
+	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/signal"
@@ -17,11 +21,30 @@ import (
 
 	"github.com/eventhub-id/eventhub-backend/pkg/config"
 	"github.com/eventhub-id/eventhub-backend/pkg/logger"
+
+	generated "github.com/eventhub-id/eventhub-backend/apps/gateway/generated/openapi"
+	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/grpcclient"
+	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/handler"
+	appmiddleware "github.com/eventhub-id/eventhub-backend/apps/gateway/internal/middleware"
 )
 
 type Config struct {
-	HTTPPort string `env:"HTTP_PORT" envDefault:":8080"`
+	HTTPPort         string `env:"HTTP_PORT" envDefault:":8080"`
+	AuthServiceAddr  string `env:"AUTH_SERVICE_ADDR" envRequired:"true"`
+	EventServiceAddr string `env:"EVENT_SERVICE_ADDR" envRequired:"true"`
+	JWTPublicKeyPEM  string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
 }
+
+// serverHandler composes every per-resource handler into the single
+// StrictServerInterface oapi-codegen generates from the whole spec — the
+// method sets don't overlap, so embedding both satisfies it via promotion
+// without a combined handler package.
+type serverHandler struct {
+	*handler.AuthHandler
+	*handler.EventHandler
+}
+
+var _ generated.StrictServerInterface = (*serverHandler)(nil)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -30,8 +53,34 @@ func main() {
 	log := logger.New("gateway")
 	cfg := config.MustLoad[Config]()
 
+	publicKey, err := parseRSAPublicKeyPEM(cfg.JWTPublicKeyPEM)
+	if err != nil {
+		logger.Fatal(ctx, log, "invalid JWT public key", "error", err)
+	}
+
+	authClient, err := grpcclient.NewAuthServiceClient(cfg.AuthServiceAddr)
+	if err != nil {
+		logger.Fatal(ctx, log, "failed to dial auth-service", "error", err)
+	}
+	defer authClient.Close()
+
+	eventClient, err := grpcclient.NewEventServiceClient(cfg.EventServiceAddr)
+	if err != nil {
+		logger.Fatal(ctx, log, "failed to dial event-service", "error", err)
+	}
+	defer eventClient.Close()
+
+	si := &serverHandler{
+		AuthHandler:  handler.NewAuthHandler(authClient),
+		EventHandler: handler.NewEventHandler(eventClient),
+	}
+	strictHandler := generated.NewStrictHandler(si, []generated.StrictMiddlewareFunc{
+		appmiddleware.JWTAuthForOperations(publicKey),
+	})
+
 	e := echo.New()
 	e.HideBanner = true
+	e.HTTPErrorHandler = envelopeErrorHandler
 
 	e.GET("/health", func(c echo.Context) error {
 		return c.JSON(http.StatusOK, map[string]any{
@@ -40,9 +89,12 @@ func main() {
 		})
 	})
 
+	api := e.Group("/api/v1")
+	generated.RegisterHandlers(api, strictHandler)
+
 	go func() {
 		log.Info("gateway listening", "port", cfg.HTTPPort)
-		if err := e.Start(cfg.HTTPPort); err != nil && err != http.ErrServerClosed {
+		if err := e.Start(cfg.HTTPPort); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Fatal(ctx, log, "gateway server stopped", "error", err)
 		}
 	}()
@@ -50,4 +102,68 @@ func main() {
 	<-ctx.Done()
 	log.Info("shutting down gateway")
 	_ = e.Shutdown(ctx)
+}
+
+// envelopeErrorHandler renders every error (validation/binding failures,
+// panics recovered by Echo's own recover middleware, and the
+// echo.NewHTTPError values our handlers build for uncategorized backend
+// errors) in the {success:false,error:{code,message}} envelope
+// (08-api-design.md §1), instead of Echo's default {"message": "..."}.
+func envelopeErrorHandler(err error, c echo.Context) {
+	if c.Response().Committed {
+		return
+	}
+
+	status := http.StatusInternalServerError
+	code := "INTERNAL_ERROR"
+	message := "Something went wrong."
+
+	var he *echo.HTTPError
+	if errors.As(err, &he) {
+		status = he.Code
+		if body, ok := he.Message.(generated.ErrorResponse); ok {
+			// Already a fully-formed envelope (built by our own handlers
+			// or JWTAuthForOperations) — pass it through unchanged.
+			_ = c.JSON(status, body)
+			return
+		}
+		message = fmt.Sprint(he.Message)
+		code = codeForStatus(status)
+	}
+
+	_ = c.JSON(status, map[string]any{
+		"success": false,
+		"error":   map[string]string{"code": code, "message": message},
+	})
+}
+
+func codeForStatus(status int) string {
+	switch status {
+	case http.StatusBadRequest:
+		return "VALIDATION_ERROR"
+	case http.StatusUnauthorized:
+		return "MISSING_TOKEN"
+	case http.StatusNotFound:
+		return "NOT_FOUND"
+	case http.StatusServiceUnavailable:
+		return "SERVICE_UNAVAILABLE"
+	default:
+		return "INTERNAL_ERROR"
+	}
+}
+
+func parseRSAPublicKeyPEM(pemStr string) (*rsa.PublicKey, error) {
+	block, _ := pem.Decode([]byte(pemStr))
+	if block == nil {
+		return nil, fmt.Errorf("invalid PEM block for JWT public key")
+	}
+	pub, err := x509.ParsePKIXPublicKey(block.Bytes)
+	if err != nil {
+		return nil, fmt.Errorf("parse public key: %w", err)
+	}
+	rsaKey, ok := pub.(*rsa.PublicKey)
+	if !ok {
+		return nil, fmt.Errorf("JWT public key is not RSA")
+	}
+	return rsaKey, nil
 }

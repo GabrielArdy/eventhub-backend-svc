@@ -1,0 +1,232 @@
+// Package grpc is the inbound adapter — thin. Deserializes the request,
+// calls exactly one use case, serializes the response. No business logic
+// (07-backend-architecture.md §2.4).
+package grpc
+
+import (
+	"context"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	apperrors "github.com/eventhub-id/eventhub-backend/pkg/errors"
+	commonv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/common/v1"
+	eventv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/event/v1"
+	"github.com/eventhub-id/eventhub-backend/services/event-service/internal/domain"
+	"github.com/eventhub-id/eventhub-backend/services/event-service/internal/usecase"
+)
+
+type EventHandler struct {
+	eventv1.UnimplementedEventServiceServer
+
+	createEvent      *usecase.CreateEventUseCase
+	getEvent         *usecase.GetEventUseCase
+	listEvents       *usecase.ListEventsUseCase
+	updateEvent      *usecase.UpdateEventUseCase
+	setLayout        *usecase.SetLayoutUseCase
+	addTicketType    *usecase.AddTicketTypeUseCase
+	updateTicketType *usecase.UpdateTicketTypeUseCase
+	publishEvent     *usecase.PublishEventUseCase
+	cancelEvent      *usecase.CancelEventUseCase
+}
+
+func NewEventHandler(
+	createEvent *usecase.CreateEventUseCase,
+	getEvent *usecase.GetEventUseCase,
+	listEvents *usecase.ListEventsUseCase,
+	updateEvent *usecase.UpdateEventUseCase,
+	setLayout *usecase.SetLayoutUseCase,
+	addTicketType *usecase.AddTicketTypeUseCase,
+	updateTicketType *usecase.UpdateTicketTypeUseCase,
+	publishEvent *usecase.PublishEventUseCase,
+	cancelEvent *usecase.CancelEventUseCase,
+) *EventHandler {
+	return &EventHandler{
+		createEvent:      createEvent,
+		getEvent:         getEvent,
+		listEvents:       listEvents,
+		updateEvent:      updateEvent,
+		setLayout:        setLayout,
+		addTicketType:    addTicketType,
+		updateTicketType: updateTicketType,
+		publishEvent:     publishEvent,
+		cancelEvent:      cancelEvent,
+	}
+}
+
+func (h *EventHandler) CreateEvent(ctx context.Context, req *eventv1.CreateEventRequest) (*eventv1.CreateEventResponse, error) {
+	out, err := h.createEvent.Execute(ctx, usecase.CreateEventInput{
+		OrgID:          req.GetOrgId(),
+		Title:          req.GetTitle(),
+		Description:    req.GetDescription(),
+		Category:       req.GetCategory(),
+		StartAt:        req.GetStartAt().AsTime(),
+		EndAt:          req.GetEndAt().AsTime(),
+		VenueType:      req.GetVenueType(),
+		VenueAddress:   req.GetVenueAddress(),
+		VenueOnlineURL: req.GetVenueOnlineUrl(),
+		MaxCapacity:    int(req.GetMaxCapacity()),
+	})
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.CreateEventResponse{EventId: out.EventID}, nil
+}
+
+func (h *EventHandler) GetEvent(ctx context.Context, req *eventv1.GetEventRequest) (*eventv1.GetEventResponse, error) {
+	event, err := h.getEvent.Execute(ctx, req.GetEventId(), req.GetOrgId())
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.GetEventResponse{Event: toProtoEvent(event)}, nil
+}
+
+func (h *EventHandler) ListEvents(ctx context.Context, req *eventv1.ListEventsRequest) (*eventv1.ListEventsResponse, error) {
+	out, err := h.listEvents.Execute(ctx, usecase.ListEventsInput{
+		OrgID:   req.GetOrgId(),
+		Page:    int(req.GetPage().GetPage()),
+		PerPage: int(req.GetPage().GetPerPage()),
+	})
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	events := make([]*eventv1.Event, 0, len(out.Events))
+	for _, e := range out.Events {
+		events = append(events, toProtoEvent(e))
+	}
+	var totalPages int32
+	if out.PerPage > 0 {
+		totalPages = int32((out.Total + int64(out.PerPage) - 1) / int64(out.PerPage))
+	}
+	return &eventv1.ListEventsResponse{
+		Events: events,
+		Page: &commonv1.PageResponse{
+			Page:       int32(out.Page),
+			PerPage:    int32(out.PerPage),
+			Total:      out.Total,
+			TotalPages: totalPages,
+		},
+	}, nil
+}
+
+func (h *EventHandler) UpdateEvent(ctx context.Context, req *eventv1.UpdateEventRequest) (*eventv1.UpdateEventResponse, error) {
+	event, err := h.updateEvent.Execute(ctx, usecase.UpdateEventInput{
+		EventID:        req.GetEventId(),
+		OrgID:          req.GetOrgId(),
+		Title:          req.GetTitle(),
+		Description:    req.GetDescription(),
+		Category:       req.GetCategory(),
+		StartAt:        req.GetStartAt().AsTime(),
+		EndAt:          req.GetEndAt().AsTime(),
+		VenueType:      req.GetVenueType(),
+		VenueAddress:   req.GetVenueAddress(),
+		VenueOnlineURL: req.GetVenueOnlineUrl(),
+		MaxCapacity:    int(req.GetMaxCapacity()),
+	})
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.UpdateEventResponse{Event: toProtoEvent(event)}, nil
+}
+
+func (h *EventHandler) SetLayout(ctx context.Context, req *eventv1.SetLayoutRequest) (*eventv1.SetLayoutResponse, error) {
+	err := h.setLayout.Execute(ctx, usecase.SetLayoutInput{
+		EventID: req.GetEventId(),
+		OrgID:   req.GetOrgId(),
+		Type:    req.GetType(),
+		Data:    req.GetData(),
+	})
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.SetLayoutResponse{Set: true}, nil
+}
+
+func (h *EventHandler) AddTicketType(ctx context.Context, req *eventv1.AddTicketTypeRequest) (*eventv1.AddTicketTypeResponse, error) {
+	tt, err := h.addTicketType.Execute(ctx, usecase.AddTicketTypeInput{
+		EventID:     req.GetEventId(),
+		OrgID:       req.GetOrgId(),
+		Name:        req.GetName(),
+		PriceIDR:    req.GetPriceIdr(),
+		Quota:       int(req.GetQuota()),
+		SaleStartAt: req.GetSaleStartAt().AsTime(),
+		SaleEndAt:   req.GetSaleEndAt().AsTime(),
+		MaxPerUser:  int(req.GetMaxPerUser()),
+	})
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.AddTicketTypeResponse{TicketType: toProtoTicketType(tt)}, nil
+}
+
+func (h *EventHandler) UpdateTicketType(ctx context.Context, req *eventv1.UpdateTicketTypeRequest) (*eventv1.UpdateTicketTypeResponse, error) {
+	err := h.updateTicketType.Execute(ctx, usecase.UpdateTicketTypeInput{
+		EventID:      req.GetEventId(),
+		TicketTypeID: req.GetTicketTypeId(),
+		OrgID:        req.GetOrgId(),
+		Name:         req.GetName(),
+		PriceIDR:     req.GetPriceIdr(),
+		Quota:        int(req.GetQuota()),
+		SaleStartAt:  req.GetSaleStartAt().AsTime(),
+		SaleEndAt:    req.GetSaleEndAt().AsTime(),
+		MaxPerUser:   int(req.GetMaxPerUser()),
+		Active:       req.GetActive(),
+	})
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.UpdateTicketTypeResponse{Updated: true}, nil
+}
+
+func (h *EventHandler) PublishEvent(ctx context.Context, req *eventv1.PublishEventRequest) (*eventv1.PublishEventResponse, error) {
+	if err := h.publishEvent.Execute(ctx, req.GetEventId(), req.GetOrgId()); err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.PublishEventResponse{Status: string(domain.StatusPublished)}, nil
+}
+
+func (h *EventHandler) CancelEvent(ctx context.Context, req *eventv1.CancelEventRequest) (*eventv1.CancelEventResponse, error) {
+	if err := h.cancelEvent.Execute(ctx, req.GetEventId(), req.GetOrgId(), req.GetReason()); err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.CancelEventResponse{Status: string(domain.StatusCancelled)}, nil
+}
+
+func toProtoEvent(e *domain.Event) *eventv1.Event {
+	pe := &eventv1.Event{
+		Id:             string(e.ID),
+		OrgId:          e.OrgID,
+		Title:          e.Title,
+		Description:    e.Description,
+		Category:       e.Category,
+		StartAt:        timestamppb.New(e.Schedule.StartAt),
+		EndAt:          timestamppb.New(e.Schedule.EndAt),
+		VenueType:      string(e.Venue.Type),
+		VenueAddress:   e.Venue.Address,
+		VenueOnlineUrl: e.Venue.OnlineURL,
+		MaxCapacity:    int32(e.MaxCapacity),
+		Status:         string(e.Status),
+		CancelReason:   e.CancelReason,
+		CreatedAt:      timestamppb.New(e.CreatedAt),
+	}
+	for i := range e.TicketTypes {
+		pe.TicketTypes = append(pe.TicketTypes, toProtoTicketType(&e.TicketTypes[i]))
+	}
+	if e.Layout != nil {
+		pe.Layout = &eventv1.EventLayout{Type: string(e.Layout.Type), Data: e.Layout.Data}
+	}
+	return pe
+}
+
+func toProtoTicketType(tt *domain.TicketType) *eventv1.TicketType {
+	return &eventv1.TicketType{
+		Id:          string(tt.ID),
+		Name:        tt.Name,
+		Price:       &commonv1.Money{AmountIdr: tt.Price.AmountIDR()},
+		Quota:       int32(tt.Quota),
+		QuotaSold:   int32(tt.QuotaSold),
+		SaleStartAt: timestamppb.New(tt.SaleStartAt),
+		SaleEndAt:   timestamppb.New(tt.SaleEndAt),
+		MaxPerUser:  int32(tt.MaxPerUser),
+		Active:      tt.Active,
+	}
+}

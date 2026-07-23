@@ -5,7 +5,10 @@ package grpc
 
 import (
 	"context"
+	"time"
 
+	googlegrpc "google.golang.org/grpc"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	apperrors "github.com/eventhub-id/eventhub-backend/pkg/errors"
@@ -83,6 +86,14 @@ func (h *AuthHandler) VerifyEmail(ctx context.Context, req *authv1.VerifyEmailRe
 func (h *AuthHandler) Login(ctx context.Context, req *authv1.LoginRequest) (*authv1.LoginResponse, error) {
 	out, err := h.login.Execute(ctx, usecase.LoginInput{Email: req.GetEmail(), Password: req.GetPassword()})
 	if err != nil {
+		// FR-AUTH-003's acceptance criteria requires the lockout expiry on
+		// the response (X-Lockout-Until). It travels as a gRPC trailer,
+		// not the status message, so it survives the generic
+		// apperrors.ToGRPCStatus mapping unchanged.
+		var lockedErr *apperrors.AccountLockedError
+		if apperrors.As(err, &lockedErr) {
+			_ = googlegrpc.SetTrailer(ctx, metadata.Pairs("x-lockout-until", lockedErr.LockedUntil.Format(time.RFC3339)))
+		}
 		return nil, apperrors.ToGRPCStatus(err)
 	}
 	return &authv1.LoginResponse{

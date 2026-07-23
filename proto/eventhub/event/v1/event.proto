@@ -1,0 +1,198 @@
+syntax = "proto3";
+
+package eventhub.event.v1;
+
+import "google/protobuf/timestamp.proto";
+import "eventhub/common/v1/money.proto";
+
+option go_package = "github.com/eventhub-id/eventhub-backend/proto/eventhub/event/v1;eventv1";
+
+// EventService implements the Event Management bounded context
+// (05-domain-driven-design.md §3.2). Every RPC is organizer-scoped — the
+// Gateway resolves org_id from the caller's JWT and passes it explicitly on
+// every request, the same pattern AuthService uses for user_id
+// (09-grpc-design.md §7/§8) — rather than trusting gRPC metadata.
+service EventService {
+  // CreateEvent creates a DRAFT event (FR-ORG-001/002).
+  rpc CreateEvent(CreateEventRequest) returns (CreateEventResponse);
+
+  rpc GetEvent(GetEventRequest) returns (GetEventResponse);
+
+  rpc ListEvents(ListEventsRequest) returns (ListEventsResponse);
+
+  // UpdateEvent is rejected with FAILED_PRECONDITION (EDIT_LOCKED) within
+  // 6 hours of start_at (FR-ORG-007, BR-ORG-001).
+  rpc UpdateEvent(UpdateEventRequest) returns (UpdateEventResponse);
+
+  // SetLayout defines the venue as ZONE or SEAT_MAP (FR-ORG-003). Only
+  // valid while the event is DRAFT.
+  rpc SetLayout(SetLayoutRequest) returns (SetLayoutResponse);
+
+  // AddTicketType is rejected once an event already has 10 ticket types
+  // (FR-ORG-004).
+  rpc AddTicketType(AddTicketTypeRequest) returns (AddTicketTypeResponse);
+
+  rpc UpdateTicketType(UpdateTicketTypeRequest) returns (UpdateTicketTypeResponse);
+
+  // PublishEvent runs PublishValidationPolicy: capacity buffer (BR-ORG-002)
+  // and completeness (BR-ORG-004) checks (FR-ORG-005/006).
+  rpc PublishEvent(PublishEventRequest) returns (PublishEventResponse);
+
+  // CancelEvent transitions a published event to CANCELLED, terminal and
+  // irreversible. Emits EventCancelled, consumed by payment-service to
+  // trigger the automatic bulk refund and forfeit the organizer's payout —
+  // both out of this service's bounded context (FR-ORG-008, BR-ORG-005).
+  rpc CancelEvent(CancelEventRequest) returns (CancelEventResponse);
+}
+
+message CreateEventRequest {
+  string org_id = 1;
+  string title = 2;
+  string description = 3;
+  string category = 4;
+  google.protobuf.Timestamp start_at = 5;
+  google.protobuf.Timestamp end_at = 6;
+  string venue_type = 7; // OFFLINE | ONLINE
+  string venue_address = 8;
+  string venue_online_url = 9;
+  int32 max_capacity = 10;
+}
+
+message CreateEventResponse {
+  string event_id = 1;
+}
+
+message GetEventRequest {
+  string event_id = 1;
+  string org_id = 2;
+}
+
+message TicketType {
+  string id = 1;
+  string name = 2;
+  eventhub.common.v1.Money price = 3;
+  int32 quota = 4;
+  int32 quota_sold = 5;
+  google.protobuf.Timestamp sale_start_at = 6;
+  google.protobuf.Timestamp sale_end_at = 7;
+  int32 max_per_user = 8;
+  bool active = 9;
+}
+
+message EventLayout {
+  string type = 1; // ZONE | SEAT_MAP
+  bytes data = 2;  // structured zone/seat JSON, opaque beyond type
+}
+
+message Event {
+  string id = 1;
+  string org_id = 2;
+  string title = 3;
+  string description = 4;
+  string category = 5;
+  google.protobuf.Timestamp start_at = 6;
+  google.protobuf.Timestamp end_at = 7;
+  string venue_type = 8;
+  string venue_address = 9;
+  string venue_online_url = 10;
+  int32 max_capacity = 11;
+  string status = 12;
+  string cancel_reason = 13;
+  repeated TicketType ticket_types = 14;
+  EventLayout layout = 15;
+  google.protobuf.Timestamp created_at = 16;
+}
+
+message GetEventResponse {
+  Event event = 1;
+}
+
+message ListEventsRequest {
+  string org_id = 1;
+  eventhub.common.v1.PageRequest page = 2;
+}
+
+message ListEventsResponse {
+  repeated Event events = 1;
+  eventhub.common.v1.PageResponse page = 2;
+}
+
+message UpdateEventRequest {
+  string event_id = 1;
+  string org_id = 2;
+  string title = 3;
+  string description = 4;
+  string category = 5;
+  google.protobuf.Timestamp start_at = 6;
+  google.protobuf.Timestamp end_at = 7;
+  string venue_type = 8;
+  string venue_address = 9;
+  string venue_online_url = 10;
+  int32 max_capacity = 11;
+}
+
+message UpdateEventResponse {
+  Event event = 1;
+}
+
+message SetLayoutRequest {
+  string event_id = 1;
+  string org_id = 2;
+  string type = 3; // ZONE | SEAT_MAP
+  bytes data = 4;
+}
+
+message SetLayoutResponse {
+  bool set = 1;
+}
+
+message AddTicketTypeRequest {
+  string event_id = 1;
+  string org_id = 2;
+  string name = 3;
+  int64 price_idr = 4;
+  int32 quota = 5;
+  google.protobuf.Timestamp sale_start_at = 6;
+  google.protobuf.Timestamp sale_end_at = 7;
+  int32 max_per_user = 8;
+}
+
+message AddTicketTypeResponse {
+  TicketType ticket_type = 1;
+}
+
+message UpdateTicketTypeRequest {
+  string event_id = 1;
+  string ticket_type_id = 2;
+  string org_id = 3;
+  string name = 4;
+  int64 price_idr = 5;
+  int32 quota = 6;
+  google.protobuf.Timestamp sale_start_at = 7;
+  google.protobuf.Timestamp sale_end_at = 8;
+  int32 max_per_user = 9;
+  bool active = 10;
+}
+
+message UpdateTicketTypeResponse {
+  bool updated = 1;
+}
+
+message PublishEventRequest {
+  string event_id = 1;
+  string org_id = 2;
+}
+
+message PublishEventResponse {
+  string status = 1;
+}
+
+message CancelEventRequest {
+  string event_id = 1;
+  string org_id = 2;
+  string reason = 3;
+}
+
+message CancelEventResponse {
+  string status = 1;
+}

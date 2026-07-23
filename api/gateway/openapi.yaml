@@ -1,0 +1,892 @@
+openapi: 3.1.0
+info:
+  title: EventHub Gateway API
+  version: 1.0.0
+  description: Public REST API for the EventHub platform, backed by 8 internal Go gRPC services.
+servers:
+  - url: https://api.eventhub.id/api/v1
+    description: Production
+  - url: https://api.staging.eventhub.id/api/v1
+    description: Staging
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [success, error]
+      properties:
+        success: { type: boolean, enum: [false] }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string, example: "SEAT_LOCKED" }
+            message: { type: string, example: "This seat is no longer available." }
+            details: { type: object, additionalProperties: true }
+
+    RegisterRequest:
+      type: object
+      required: [full_name, email, password, role]
+      additionalProperties: false
+      properties:
+        full_name: { type: string, minLength: 1, maxLength: 200 }
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 8, description: "Must contain upper, lower, and a digit (FR-AUTH-001)." }
+        role: { type: string, enum: [END_USER, ORGANIZER] }
+    RegisterResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            user_id: { type: string }
+
+    VerifyEmailRequest:
+      type: object
+      required: [token]
+      additionalProperties: false
+      properties:
+        token: { type: string }
+    VerifyEmailResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            verified: { type: boolean }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+    LoginResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            access_token: { type: string }
+            expires_in_seconds: { type: integer }
+            user_id: { type: string }
+            role: { type: string }
+
+    RefreshTokenResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            access_token: { type: string }
+            expires_in_seconds: { type: integer }
+
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { type: string, format: email }
+    ForgotPasswordResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            sent: { type: boolean }
+
+    ResetPasswordRequest:
+      type: object
+      required: [token, new_password]
+      additionalProperties: false
+      properties:
+        token: { type: string }
+        new_password: { type: string, minLength: 8 }
+    ResetPasswordResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            reset: { type: boolean }
+
+    ApplyOrganizerRequest:
+      type: object
+      required: [organization_name, identity_document_url]
+      additionalProperties: false
+      properties:
+        organization_name: { type: string, minLength: 1 }
+        identity_document_url: { type: string, format: uri }
+    ApplyOrganizerResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            application_id: { type: string }
+            status: { type: string, enum: [PENDING] }
+
+    MeResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            user_id: { type: string }
+            full_name: { type: string }
+            email: { type: string }
+            role: { type: string }
+            avatar_url: { type: string }
+            email_verified: { type: boolean }
+            created_at: { type: string, format: date-time }
+
+    UpdateMeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        full_name: { type: string, maxLength: 200 }
+        avatar_url: { type: string, format: uri }
+
+    TicketTypeObject:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        price_idr: { type: integer, format: int64 }
+        quota: { type: integer }
+        quota_sold: { type: integer }
+        sale_start_at: { type: string, format: date-time }
+        sale_end_at: { type: string, format: date-time }
+        max_per_user: { type: integer }
+        active: { type: boolean }
+
+    EventLayoutObject:
+      type: object
+      properties:
+        type: { type: string, enum: [ZONE, SEAT_MAP] }
+        data: { type: object, additionalProperties: true }
+
+    EventObject:
+      type: object
+      properties:
+        id: { type: string }
+        org_id: { type: string }
+        title: { type: string }
+        description: { type: string }
+        category: { type: string }
+        start_at: { type: string, format: date-time }
+        end_at: { type: string, format: date-time }
+        venue_type: { type: string, enum: [OFFLINE, ONLINE] }
+        venue_address: { type: string }
+        venue_online_url: { type: string }
+        max_capacity: { type: integer }
+        status: { type: string, enum: [DRAFT, PUBLISHED, ONGOING, COMPLETED, CANCELLED, POSTPONED] }
+        cancel_reason: { type: string }
+        ticket_types:
+          type: array
+          items: { $ref: '#/components/schemas/TicketTypeObject' }
+        layout:
+          allOf: [{ $ref: '#/components/schemas/EventLayoutObject' }]
+        created_at: { type: string, format: date-time }
+
+    CreateEventRequest:
+      type: object
+      required: [title, start_at, end_at, venue_type, max_capacity]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 5000 }
+        category: { type: string, maxLength: 100 }
+        start_at: { type: string, format: date-time }
+        end_at: { type: string, format: date-time }
+        venue_type: { type: string, enum: [OFFLINE, ONLINE] }
+        venue_address: { type: string }
+        venue_online_url: { type: string, format: uri }
+        max_capacity: { type: integer, minimum: 1 }
+
+    UpdateEventRequest:
+      type: object
+      required: [title, start_at, end_at, venue_type, max_capacity]
+      additionalProperties: false
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 5000 }
+        category: { type: string, maxLength: 100 }
+        start_at: { type: string, format: date-time }
+        end_at: { type: string, format: date-time }
+        venue_type: { type: string, enum: [OFFLINE, ONLINE] }
+        venue_address: { type: string }
+        venue_online_url: { type: string, format: uri }
+        max_capacity: { type: integer, minimum: 1 }
+
+    EventResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: '#/components/schemas/EventObject' }
+
+    EventListResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            events:
+              type: array
+              items: { $ref: '#/components/schemas/EventObject' }
+            page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer, format: int64 }
+            total_pages: { type: integer }
+
+    SetLayoutRequest:
+      type: object
+      required: [type, data]
+      additionalProperties: false
+      properties:
+        type: { type: string, enum: [ZONE, SEAT_MAP] }
+        data: { type: object, additionalProperties: true }
+
+    SetLayoutResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            set: { type: boolean }
+
+    AddTicketTypeRequest:
+      type: object
+      required: [name, price_idr, quota, sale_start_at, sale_end_at, max_per_user]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        price_idr: { type: integer, format: int64, minimum: 0 }
+        quota: { type: integer, minimum: 1 }
+        sale_start_at: { type: string, format: date-time }
+        sale_end_at: { type: string, format: date-time }
+        max_per_user: { type: integer, minimum: 1 }
+
+    TicketTypeResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: '#/components/schemas/TicketTypeObject' }
+
+    UpdateTicketTypeRequest:
+      type: object
+      required: [name, price_idr, quota, sale_start_at, sale_end_at, max_per_user, active]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        price_idr: { type: integer, format: int64, minimum: 0 }
+        quota: { type: integer, minimum: 1 }
+        sale_start_at: { type: string, format: date-time }
+        sale_end_at: { type: string, format: date-time }
+        max_per_user: { type: integer, minimum: 1 }
+        active: { type: boolean }
+
+    UpdateTicketTypeResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            updated: { type: boolean }
+
+    PublishEventResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            status: { type: string }
+
+    CancelEventRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: { type: string, minLength: 1, maxLength: 2000 }
+
+    CancelEventResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            status: { type: string }
+
+paths:
+  /auth/register:
+    post:
+      operationId: registerUser
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        "201":
+          description: Registered — verification email sent (FR-AUTH-001/002)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegisterResponse' }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "409":
+          description: Email already registered
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/verify-email:
+    post:
+      operationId: verifyEmail
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/VerifyEmailRequest' }
+      responses:
+        "200":
+          description: Verified (FR-AUTH-002)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/VerifyEmailResponse' }
+        "401":
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/login:
+    post:
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        "200":
+          description: Login succeeded — refresh token set as an HttpOnly cookie (FR-AUTH-004)
+          headers:
+            Set-Cookie:
+              schema: { type: string, example: "refresh_token=...; HttpOnly; Secure; SameSite=Strict" }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginResponse' }
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "423":
+          description: Account locked (FR-AUTH-003)
+          headers:
+            X-Lockout-Until:
+              schema: { type: string, format: date-time }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/refresh-token:
+    post:
+      operationId: refreshToken
+      security: []
+      description: Refresh token is read from the HttpOnly cookie, never the request body (11-security-architecture.md §1).
+      parameters:
+        - name: refresh_token
+          in: cookie
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Rotated access/refresh token pair (FR-AUTH-004)
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RefreshTokenResponse' }
+        "401":
+          description: Missing, invalid, or expired refresh token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/forgot-password:
+    post:
+      operationId: forgotPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ForgotPasswordRequest' }
+      responses:
+        "200":
+          description: Always 200 regardless of whether the email is registered (FR-AUTH-005, no account enumeration)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ForgotPasswordResponse' }
+
+  /auth/reset-password:
+    post:
+      operationId: resetPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ResetPasswordRequest' }
+      responses:
+        "200":
+          description: Password changed, all other sessions revoked (FR-AUTH-005)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResetPasswordResponse' }
+        "401":
+          description: Invalid or expired token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/organizer/apply:
+    post:
+      operationId: applyOrganizer
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ApplyOrganizerRequest' }
+      responses:
+        "201":
+          description: Application submitted, PENDING admin review (FR-AUTH-006)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApplyOrganizerResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "409":
+          description: An application is already pending
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /auth/me:
+    get:
+      operationId: getMe
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200":
+          description: Current user profile
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+    patch:
+      operationId: updateMe
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateMeRequest' }
+      responses:
+        "200":
+          description: Profile updated (FR-AUTH-008)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/events:
+    post:
+      operationId: createEvent
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateEventRequest' }
+      responses:
+        "201":
+          description: DRAFT event created (FR-ORG-001/002)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventResponse' }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Organizer role required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+    get:
+      operationId: listEvents
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: The caller's own events, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventListResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Organizer role required
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/events/{id}:
+    get:
+      operationId: getEvent
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Event detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the owning organizer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+    patch:
+      operationId: updateEvent
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateEventRequest' }
+      responses:
+        "200":
+          description: Event updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EventResponse' }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the owning organizer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "409":
+          description: Edit locked within 6 hours of start_at (FR-ORG-007, BR-ORG-001)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/events/{id}/publish:
+    post:
+      operationId: publishEvent
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Publish validation passed (BR-ORG-002/004, FR-ORG-005/006)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PublishEventResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the owning organizer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "409":
+          description: Incomplete event, no active ticket type, or capacity buffer exceeded
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/events/{id}/cancel:
+    post:
+      operationId: cancelEvent
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CancelEventRequest' }
+      responses:
+        "200":
+          description: Event cancelled — triggers automatic bulk refund and forfeits payout (FR-ORG-008, BR-ORG-005)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CancelEventResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the owning organizer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "409":
+          description: Event is not published
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/events/{id}/layout:
+    post:
+      operationId: setEventLayout
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SetLayoutRequest' }
+      responses:
+        "200":
+          description: Layout set (FR-ORG-003)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SetLayoutResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the owning organizer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "409":
+          description: Event is not in draft state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/events/{id}/tickets:
+    post:
+      operationId: addTicketType
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AddTicketTypeRequest' }
+      responses:
+        "201":
+          description: Ticket type added (FR-ORG-004)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TicketTypeResponse' }
+        "400":
+          description: Validation error
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the owning organizer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "409":
+          description: Event already has 10 ticket types
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/events/{id}/tickets/{ticketTypeId}:
+    patch:
+      operationId: updateTicketType
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+        - name: ticketTypeId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateTicketTypeRequest' }
+      responses:
+        "200":
+          description: Ticket type updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UpdateTicketTypeResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the owning organizer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Event or ticket type not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }

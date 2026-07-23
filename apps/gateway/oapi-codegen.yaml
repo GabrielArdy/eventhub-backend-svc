@@ -1,0 +1,7 @@
+package: generated
+generate:
+  models: true
+  echo-server: true
+  strict-server: true
+  embedded-spec: true
+output: generated/openapi/api.gen.go

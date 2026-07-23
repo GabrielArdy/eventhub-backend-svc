@@ -4,6 +4,7 @@ use (
 	./proto
 	./apps/gateway
 	./services/auth-service
+	./services/event-service
 	./pkg/logger
 	./pkg/telemetry
 	./pkg/config

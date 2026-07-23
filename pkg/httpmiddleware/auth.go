@@ -20,27 +20,12 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
-// JWTAuth verifies the RS256-signed bearer token on every request. The
-// explicit *jwt.SigningMethodRSA type assertion inside the key function is
-// the standard mitigation for the JWT "algorithm confusion" attack — an
-// attacker resubmitting alg:HS256 using the known RSA public key as an
-// HMAC secret (11-security-architecture.md §1.2).
+// JWTAuth verifies the RS256-signed bearer token on every request.
 func JWTAuth(publicKey *rsa.PublicKey) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
-			tokenStr := extractBearerToken(c.Request())
-			if tokenStr == "" {
-				return echo.NewHTTPError(http.StatusUnauthorized, "MISSING_TOKEN")
-			}
-
-			claims := &Claims{}
-			token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (any, error) {
-				if _, ok := t.Method.(*jwt.SigningMethodRSA); !ok {
-					return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
-				}
-				return publicKey, nil
-			})
-			if err != nil || !token.Valid {
+			claims, err := ParseBearerToken(c.Request(), publicKey)
+			if err != nil {
 				return echo.NewHTTPError(http.StatusUnauthorized, "INVALID_TOKEN")
 			}
 
@@ -50,6 +35,33 @@ func JWTAuth(publicKey *rsa.PublicKey) echo.MiddlewareFunc {
 			return next(c)
 		}
 	}
+}
+
+// ParseBearerToken extracts and verifies the RS256-signed bearer token
+// from r's Authorization header, shared by JWTAuth and any caller that
+// needs the claims without the full Echo middleware wrapper (e.g. a
+// strict-server per-operation middleware). The explicit
+// *jwt.SigningMethodRSA type assertion inside the key function is the
+// standard mitigation for the JWT "algorithm confusion" attack — an
+// attacker resubmitting alg:HS256 using the known RSA public key as an
+// HMAC secret (11-security-architecture.md §1.2).
+func ParseBearerToken(r *http.Request, publicKey *rsa.PublicKey) (*Claims, error) {
+	tokenStr := extractBearerToken(r)
+	if tokenStr == "" {
+		return nil, fmt.Errorf("httpmiddleware: missing bearer token")
+	}
+
+	claims := &Claims{}
+	token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (any, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodRSA); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
+		}
+		return publicKey, nil
+	})
+	if err != nil || !token.Valid {
+		return nil, fmt.Errorf("httpmiddleware: invalid token: %w", err)
+	}
+	return claims, nil
 }
 
 func extractBearerToken(r *http.Request) string {

@@ -7,6 +7,7 @@ package errors
 import (
 	"errors"
 	"fmt"
+	"time"
 )
 
 // Re-exported so callers only need to import this one package.
@@ -29,6 +30,15 @@ var (
 	ErrInvalidToken         = errors.New("invalid or expired token")
 	ErrOrganizerAppPending  = errors.New("an organizer application is already pending")
 	ErrOrganizerNotVerified = errors.New("organizer is not verified")
+
+	// Event Management domain errors (event-service).
+	ErrTooManyTicketTypes = errors.New("event cannot have more than 10 ticket types")
+	ErrEventNotDraft      = errors.New("event is not in draft state")
+	ErrEventNotEditable   = errors.New("event cannot be edited within 6 hours of its start time")
+	ErrEventNotPublished  = errors.New("event is not published")
+	ErrEventIncomplete    = errors.New("event is missing required fields or has no active ticket type")
+	ErrCapacityExceeded   = errors.New("ticket quota exceeds venue capacity buffer")
+	ErrTicketTypeNotFound = errors.New("ticket type not found")
 )
 
 // Application errors — the use case cannot complete for a reason outside
@@ -54,3 +64,13 @@ type ValidationError struct {
 
 func (e *ValidationError) Error() string { return fmt.Sprintf("%s: %s", e.Field, e.Message) }
 func (e *ValidationError) Unwrap() error { return ErrValidation }
+
+// AccountLockedError carries the lockout expiry so the gRPC handler can
+// surface it as the X-Lockout-Until header required by FR-AUTH-003's
+// acceptance criteria (423 ACCOUNT_LOCKED + X-Lockout-Until).
+type AccountLockedError struct {
+	LockedUntil time.Time
+}
+
+func (e *AccountLockedError) Error() string { return "account is locked" }
+func (e *AccountLockedError) Unwrap() error { return ErrAccountLocked }
