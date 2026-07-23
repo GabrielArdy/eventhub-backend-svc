@@ -1,0 +1,110 @@
+package domain
+
+import "time"
+
+type PaymentID string
+
+type PaymentStatus string
+
+const (
+	StatusWaitingPayment PaymentStatus = "WAITING_PAYMENT"
+	StatusPaid           PaymentStatus = "PAID"
+	StatusFailed         PaymentStatus = "FAILED"
+	StatusExpired        PaymentStatus = "EXPIRED"
+	StatusRefunded       PaymentStatus = "REFUNDED"
+)
+
+type PaymentMethod string
+
+const (
+	MethodBankTransfer PaymentMethod = "BANK_TRANSFER"
+	MethodEwallet      PaymentMethod = "EWALLET"
+	MethodCreditCard   PaymentMethod = "CREDIT_CARD"
+)
+
+// TTL per method (BR-PAY-001).
+const (
+	BankTransferTTL = 60 * time.Minute
+	EwalletTTL      = 15 * time.Minute
+)
+
+func TTLFor(method PaymentMethod) time.Duration {
+	if method == MethodBankTransfer {
+		return BankTransferTTL
+	}
+	return EwalletTTL
+}
+
+// GatewayInstructions holds whatever PaymentGatewayClient returned — only
+// the fields relevant to the chosen method are populated.
+type GatewayInstructions struct {
+	GatewayTxnID string
+	VANumber     string
+	BankCode     string
+	RedirectURL  string
+}
+
+// Payment is the Payments bounded context's aggregate root
+// (05-domain-driven-design.md §3.4). IdempotencyKey is the gateway
+// transaction ID — the database's unique constraint on it is the real
+// dedup backstop for BR-PAY-006, not application logic alone
+// (10-database-design.md §7.4).
+type Payment struct {
+	ID             PaymentID
+	OrderID        string
+	UserID         string
+	Method         PaymentMethod
+	Status         PaymentStatus
+	IdempotencyKey string
+	Fees           FeeBreakdown
+	Instructions   GatewayInstructions
+	ExpiresAt      time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+func NewPayment(orderID, userID string, method PaymentMethod, fees FeeBreakdown, instructions GatewayInstructions, now time.Time) *Payment {
+	return &Payment{
+		OrderID:        orderID,
+		UserID:         userID,
+		Method:         method,
+		Status:         StatusWaitingPayment,
+		IdempotencyKey: instructions.GatewayTxnID,
+		Fees:           fees,
+		Instructions:   instructions,
+		ExpiresAt:      now.Add(TTLFor(method)),
+		CreatedAt:      now,
+		UpdatedAt:      now,
+	}
+}
+
+// MarkPaid transitions WAITING_PAYMENT -> PAID on webhook settlement
+// (FR-PAY-004).
+func (p *Payment) MarkPaid(now time.Time) error {
+	if p.Status != StatusWaitingPayment {
+		return ErrPaymentNotPending
+	}
+	p.Status = StatusPaid
+	p.UpdatedAt = now
+	return nil
+}
+
+// MarkFailed transitions WAITING_PAYMENT -> FAILED on webhook deny/cancel.
+func (p *Payment) MarkFailed(now time.Time) error {
+	if p.Status != StatusWaitingPayment {
+		return ErrPaymentNotPending
+	}
+	p.Status = StatusFailed
+	p.UpdatedAt = now
+	return nil
+}
+
+// Expire transitions WAITING_PAYMENT -> EXPIRED on TTL elapse (BR-PAY-001).
+func (p *Payment) Expire(now time.Time) error {
+	if p.Status != StatusWaitingPayment {
+		return ErrPaymentNotPending
+	}
+	p.Status = StatusExpired
+	p.UpdatedAt = now
+	return nil
+}

@@ -6,6 +6,7 @@ use (
 	./services/auth-service
 	./services/event-service
 	./services/ticketing-service
+	./services/payment-service
 	./pkg/logger
 	./pkg/telemetry
 	./pkg/config

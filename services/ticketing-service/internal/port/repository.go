@@ -58,3 +58,15 @@ type SeatRepository interface {
 	ReleaseSeat(ctx context.Context, seatID domain.SeatID) error
 	MarkSeatSold(ctx context.Context, seatID domain.SeatID) error
 }
+
+// TicketRepository persists the Ticket aggregate — created only by
+// ConfirmOrderPaidUseCase (05-domain-driven-design.md §3.3).
+type TicketRepository interface {
+	// InsertBatch persists every Ticket created for one paid order in a
+	// single call — always inserted together, never individually.
+	InsertBatch(ctx context.Context, tickets []*domain.Ticket) error
+	FindByID(ctx context.Context, id domain.TicketID) (*domain.Ticket, error)
+	// FindByUserID returns the caller's tickets newest-first, optionally
+	// filtered by status (empty string means no filter) — FR-TKT-007.
+	FindByUserID(ctx context.Context, userID string, status string) ([]*domain.Ticket, error)
+}

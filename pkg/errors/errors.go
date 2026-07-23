@@ -23,6 +23,7 @@ var (
 	ErrQuotaExceeded     = errors.New("quota exceeded")
 	ErrOrderNotPending   = errors.New("order is not in a pending state")
 	ErrEventNotOnSale    = errors.New("event is not open for ticket sales")
+	ErrPaymentExists     = errors.New("a payment already exists for this order")
 	ErrTicketTypeOffSale = errors.New("ticket type is outside its sale window or inactive")
 	ErrUserQuotaExceeded = errors.New("user's per-event ticket quota exceeded")
 

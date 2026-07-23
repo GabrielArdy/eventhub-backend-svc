@@ -23,6 +23,8 @@ func ToGRPCStatus(err error) error {
 		return status.Error(codes.FailedPrecondition, "ORDER_NOT_PENDING")
 	case Is(err, ErrEventNotOnSale):
 		return status.Error(codes.FailedPrecondition, "EVENT_NOT_ON_SALE")
+	case Is(err, ErrPaymentExists):
+		return status.Error(codes.AlreadyExists, "PAYMENT_EXISTS")
 	case Is(err, ErrTicketTypeOffSale):
 		return status.Error(codes.FailedPrecondition, "TICKET_TYPE_OFF_SALE")
 	case Is(err, ErrUserQuotaExceeded):

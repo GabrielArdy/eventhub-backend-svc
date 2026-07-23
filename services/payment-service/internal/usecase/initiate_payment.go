@@ -1,0 +1,74 @@
+package usecase
+
+import (
+	"context"
+
+	apperrors "github.com/eventhub-id/eventhub-backend/pkg/errors"
+	"github.com/eventhub-id/eventhub-backend/services/payment-service/internal/domain"
+	"github.com/eventhub-id/eventhub-backend/services/payment-service/internal/port"
+)
+
+type InitiatePaymentUseCase struct {
+	payments port.PaymentRepository
+	orders   port.OrderServiceClient
+	gateway  port.PaymentGatewayClient
+	clock    port.Clock
+}
+
+func NewInitiatePaymentUseCase(payments port.PaymentRepository, orders port.OrderServiceClient, gateway port.PaymentGatewayClient, clock port.Clock) *InitiatePaymentUseCase {
+	return &InitiatePaymentUseCase{payments: payments, orders: orders, gateway: gateway, clock: clock}
+}
+
+type InitiatePaymentInput struct {
+	OrderID string
+	UserID  string
+	Method  string
+}
+
+// Execute implements FR-PAY-001: validates the order is PENDING_PAYMENT
+// and has no existing Payment (PAYMENT_EXISTS guard — the DB's unique
+// constraint on order_id is the real backstop, 10-database-design.md
+// §7.4), computes the fee breakdown, calls the gateway for instructions,
+// and persists a WAITING_PAYMENT Payment (11-payment-module.md §6).
+func (uc *InitiatePaymentUseCase) Execute(ctx context.Context, in InitiatePaymentInput) (*domain.Payment, error) {
+	method := domain.PaymentMethod(in.Method)
+	if method != domain.MethodBankTransfer && method != domain.MethodEwallet && method != domain.MethodCreditCard {
+		return nil, &apperrors.ValidationError{Field: "method", Message: "must be BANK_TRANSFER, EWALLET, or CREDIT_CARD"}
+	}
+
+	orderInfo, err := uc.orders.GetOrder(ctx, in.OrderID, in.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if orderInfo.Status != "PENDING_PAYMENT" {
+		return nil, apperrors.ErrOrderNotPending
+	}
+
+	if _, err := uc.payments.FindByOrderID(ctx, in.OrderID); err == nil {
+		return nil, apperrors.ErrPaymentExists
+	} else if !apperrors.Is(err, apperrors.ErrNotFound) {
+		return nil, err
+	}
+
+	subtotal, err := domain.NewMoney(orderInfo.SubtotalIDR)
+	if err != nil {
+		return nil, err
+	}
+	fees := (domain.FeeCalculator{}).Calculate(subtotal, method, domain.FeeBearerBuyer)
+
+	var instructions domain.GatewayInstructions
+	if method == domain.MethodBankTransfer {
+		instructions, err = uc.gateway.CreateVirtualAccount(ctx, in.OrderID, fees.NetAmount.AmountIDR())
+	} else {
+		instructions, err = uc.gateway.CreateEwallet(ctx, in.OrderID, fees.NetAmount.AmountIDR())
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	payment := domain.NewPayment(in.OrderID, in.UserID, method, fees, instructions, uc.clock.Now())
+	if err := uc.payments.Insert(ctx, payment); err != nil {
+		return nil, err
+	}
+	return payment, nil
+}

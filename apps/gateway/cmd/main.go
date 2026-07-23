@@ -33,17 +33,20 @@ type Config struct {
 	AuthServiceAddr      string `env:"AUTH_SERVICE_ADDR" envRequired:"true"`
 	EventServiceAddr     string `env:"EVENT_SERVICE_ADDR" envRequired:"true"`
 	TicketingServiceAddr string `env:"TICKETING_SERVICE_ADDR" envRequired:"true"`
+	PaymentServiceAddr   string `env:"PAYMENT_SERVICE_ADDR" envRequired:"true"`
 	JWTPublicKeyPEM      string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
 }
 
 // serverHandler composes every per-resource handler into the single
 // StrictServerInterface oapi-codegen generates from the whole spec — the
-// method sets don't overlap, so embedding all three satisfies it via
+// method sets don't overlap, so embedding all five satisfies it via
 // promotion without a combined handler package.
 type serverHandler struct {
 	*handler.AuthHandler
 	*handler.EventHandler
 	*handler.OrderHandler
+	*handler.PaymentHandler
+	*handler.TicketHandler
 }
 
 var _ generated.StrictServerInterface = (*serverHandler)(nil)
@@ -78,10 +81,24 @@ func main() {
 	}
 	defer orderClient.Close()
 
+	paymentClient, err := grpcclient.NewPaymentServiceClient(cfg.PaymentServiceAddr)
+	if err != nil {
+		logger.Fatal(ctx, log, "failed to dial payment-service", "error", err)
+	}
+	defer paymentClient.Close()
+
+	ticketClient, err := grpcclient.NewTicketServiceClient(cfg.TicketingServiceAddr)
+	if err != nil {
+		logger.Fatal(ctx, log, "failed to dial ticketing-service (tickets)", "error", err)
+	}
+	defer ticketClient.Close()
+
 	si := &serverHandler{
-		AuthHandler:  handler.NewAuthHandler(authClient),
-		EventHandler: handler.NewEventHandler(eventClient),
-		OrderHandler: handler.NewOrderHandler(orderClient),
+		AuthHandler:    handler.NewAuthHandler(authClient),
+		EventHandler:   handler.NewEventHandler(eventClient),
+		OrderHandler:   handler.NewOrderHandler(orderClient),
+		PaymentHandler: handler.NewPaymentHandler(paymentClient),
+		TicketHandler:  handler.NewTicketHandler(ticketClient),
 	}
 	strictHandler := generated.NewStrictHandler(si, []generated.StrictMiddlewareFunc{
 		appmiddleware.JWTAuthForOperations(publicKey),

@@ -1,0 +1,93 @@
+// internal/wire.go — explicit dependency construction, no DI framework
+// (07-backend-architecture.md §4).
+package internal
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/eventhub-id/eventhub-backend/pkg/config"
+	pkgoutbox "github.com/eventhub-id/eventhub-backend/pkg/outbox"
+	"github.com/eventhub-id/eventhub-backend/services/payment-service/generated/sqlc"
+	paymentgrpc "github.com/eventhub-id/eventhub-backend/services/payment-service/internal/adapter/grpc"
+	"github.com/eventhub-id/eventhub-backend/services/payment-service/internal/adapter/mockgateway"
+	"github.com/eventhub-id/eventhub-backend/services/payment-service/internal/adapter/nats"
+	"github.com/eventhub-id/eventhub-backend/services/payment-service/internal/adapter/orderclient"
+	paymentoutbox "github.com/eventhub-id/eventhub-backend/services/payment-service/internal/adapter/outbox"
+	"github.com/eventhub-id/eventhub-backend/services/payment-service/internal/adapter/postgres"
+	"github.com/eventhub-id/eventhub-backend/services/payment-service/internal/usecase"
+)
+
+// Config is payment-service's environment-bound configuration
+// (pkg/config §MustLoad, 06-monorepo-structure.md §3.4).
+type Config struct {
+	DatabaseURL          string `env:"DATABASE_URL" envRequired:"true"`
+	NATSURL              string `env:"NATS_URL" envDefault:"nats://localhost:4222"`
+	TicketingServiceAddr string `env:"TICKETING_SERVICE_ADDR" envRequired:"true"`
+	WebhookSecret        string `env:"WEBHOOK_SECRET" envRequired:"true"`
+	GRPCPort             string `env:"GRPC_PORT" envDefault:":9004"`
+	OTLPEndpoint         string `env:"OTLP_ENDPOINT" envDefault:""`
+}
+
+func LoadConfig() Config {
+	return config.MustLoad[Config]()
+}
+
+// clockAdapter implements port.Clock — the real system clock, injected
+// explicitly rather than called directly, so use cases stay testable with
+// a fixed time (18-testing-architecture.md).
+type clockAdapter struct{}
+
+func (clockAdapter) Now() time.Time { return time.Now() }
+
+// App holds every constructed dependency for the service's lifetime.
+type App struct {
+	Handler        *paymentgrpc.PaymentHandler
+	ExpirePayments *usecase.ExpirePaymentsUseCase
+	Relay          *pkgoutbox.Relay
+	Shutdown       func(context.Context) error
+}
+
+func BuildApp(ctx context.Context, cfg Config) (*App, error) {
+	pool, err := postgres.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("build app: %w", err)
+	}
+
+	orderClient, err := orderclient.Connect(cfg.TicketingServiceAddr)
+	if err != nil {
+		return nil, fmt.Errorf("dial ticketing-service: %w", err)
+	}
+
+	queries := sqlc.New(pool)
+	paymentRepo := postgres.NewPaymentRepository(pool, queries)
+	outboxStore := postgres.NewOutboxStore(queries)
+	outboxPublisher := paymentoutbox.NewPublisher(pkgoutbox.NewPublisher(outboxStore))
+	gateway := mockgateway.New()
+	clock := clockAdapter{}
+
+	initiatePaymentUC := usecase.NewInitiatePaymentUseCase(paymentRepo, orderClient, gateway, clock)
+	getPaymentUC := usecase.NewGetPaymentUseCase(paymentRepo)
+	processWebhookUC := usecase.NewProcessWebhookUseCase(paymentRepo, orderClient, outboxPublisher, clock, cfg.WebhookSecret)
+	expirePaymentsUC := usecase.NewExpirePaymentsUseCase(paymentRepo, orderClient, outboxPublisher, clock)
+
+	handler := paymentgrpc.NewPaymentHandler(initiatePaymentUC, getPaymentUC, processWebhookUC)
+
+	var relay *pkgoutbox.Relay
+	natsPublisher, err := nats.Connect(cfg.NATSURL)
+	if err == nil {
+		relaySource := postgres.NewOutboxRelaySource(queries)
+		relay = pkgoutbox.NewRelay(relaySource, natsPublisher, "eventhub.payment")
+	}
+
+	return &App{
+		Handler:        handler,
+		ExpirePayments: expirePaymentsUC,
+		Relay:          relay,
+		Shutdown: func(ctx context.Context) error {
+			pool.Close()
+			return orderClient.Close()
+		},
+	}, nil
+}

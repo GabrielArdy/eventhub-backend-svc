@@ -69,6 +69,7 @@ func main() {
 		),
 	)
 	ticketingv1.RegisterOrderServiceServer(server, app.Handler)
+	ticketingv1.RegisterTicketServiceServer(server, app.TicketHandler)
 
 	lis, err := net.Listen("tcp", cfg.GRPCPort)
 	if err != nil {

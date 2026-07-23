@@ -95,3 +95,16 @@ func (o *Order) Expire(now time.Time) error {
 	o.UpdatedAt = now
 	return nil
 }
+
+// MarkPaid transitions PENDING_PAYMENT -> PAID, called by
+// ConfirmOrderPaidUseCase on payment-service's webhook settlement
+// (FR-PAY-004). The caller is responsible for marking any SEAT_MAP seats
+// SOLD in the same operation.
+func (o *Order) MarkPaid(now time.Time) error {
+	if o.Status != StatusPendingPayment {
+		return ErrOrderNotPending
+	}
+	o.Status = StatusPaid
+	o.UpdatedAt = now
+	return nil
+}

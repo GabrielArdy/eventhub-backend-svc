@@ -1,0 +1,66 @@
+syntax = "proto3";
+
+package eventhub.payment.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/eventhub-id/eventhub-backend/proto/eventhub/payment/v1;paymentv1";
+
+// PaymentService implements the Payments bounded context's initiation and
+// webhook-reconciliation slice (05-domain-driven-design.md §3.4).
+// Refunds, payouts, and ticket/QR issuance are out of this pass's scope —
+// see the deferred-work note in payment.proto's companion usecases.
+service PaymentService {
+  // InitiatePayment implements FR-PAY-001: creates a WAITING_PAYMENT
+  // Payment for a PENDING_PAYMENT order and returns gateway instructions
+  // (VA number or redirect URL).
+  rpc InitiatePayment(InitiatePaymentRequest) returns (PaymentResponse);
+
+  rpc GetPayment(GetPaymentRequest) returns (PaymentResponse);
+
+  // ProcessWebhook implements FR-PAY-003/004 (BR-PAY-006 idempotency): on
+  // settlement, confirms the order paid in ticketing-service; on
+  // deny/cancel/expire, cancels it. Only returns a gRPC error for
+  // signature-verification failure or a malformed body — every other
+  // outcome (not found, already processed, success) is a business result
+  // in the response, so the Gateway can honor §7's "always 200 OK once the
+  // signature verifies" invariant without special-casing.
+  rpc ProcessWebhook(ProcessWebhookRequest) returns (ProcessWebhookResponse);
+}
+
+message InitiatePaymentRequest {
+  string order_id = 1;
+  string user_id = 2;
+  string method = 3; // BANK_TRANSFER | EWALLET | CREDIT_CARD
+}
+
+message GetPaymentRequest {
+  string payment_id = 1;
+  string user_id = 2;
+}
+
+message PaymentResponse {
+  string id = 1;
+  string order_id = 2;
+  string status = 3;
+  string method = 4;
+  int64 subtotal_idr = 5;
+  int64 platform_fee_idr = 6;
+  int64 gateway_fee_idr = 7;
+  int64 total_idr = 8;
+  string va_number = 9;
+  string bank_code = 10;
+  string redirect_url = 11;
+  google.protobuf.Timestamp expires_at = 12;
+  google.protobuf.Timestamp created_at = 13;
+}
+
+message ProcessWebhookRequest {
+  string gateway = 1;   // midtrans | xendit (mocked — see MockGatewayClient)
+  string signature = 2; // X-Callback-Token header value
+  bytes raw_body = 3;
+}
+
+message ProcessWebhookResponse {
+  bool ok = 1;
+}

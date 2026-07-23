@@ -26,3 +26,12 @@ type OrderExpired struct {
 }
 
 func (OrderExpired) EventType() string { return "OrderExpired" }
+
+// OrderPaid is consumed by notification-service and reporting-service.
+type OrderPaid struct {
+	OrderID string
+	UserID  string
+	EventID string
+}
+
+func (OrderPaid) EventType() string { return "OrderPaid" }

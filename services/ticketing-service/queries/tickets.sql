@@ -1,0 +1,12 @@
+-- name: InsertTicket :exec
+INSERT INTO tickets (id, order_id, user_id, ticket_type_id, seat_id, status, qr_token, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+
+-- name: GetTicketByID :one
+SELECT * FROM tickets WHERE id = $1;
+
+-- name: ListTicketsByUserID :many
+SELECT * FROM tickets WHERE user_id = $1 ORDER BY created_at DESC;
+
+-- name: ListTicketsByUserIDAndStatus :many
+SELECT * FROM tickets WHERE user_id = $1 AND status = $2 ORDER BY created_at DESC;

@@ -25,6 +25,20 @@ service OrderService {
   // SEAT_MAP event (FR-SEAT-001's REST/poll fallback — the WebSocket push
   // variant is out of this pass's scope).
   rpc GetSeatMap(GetSeatMapRequest) returns (GetSeatMapResponse);
+
+  // ConfirmOrderPaid is an internal M2M RPC called by payment-service on
+  // webhook settlement (FR-PAY-004): transitions the order PENDING_PAYMENT
+  // -> PAID and marks every SEAT_MAP seat SOLD. Idempotent — a call
+  // against an already-PAID order is a no-op success, since payment-service
+  // itself already dedupes webhook delivery before calling this
+  // (BR-PAY-006, 05-domain-driven-design.md §6 Conformist pattern).
+  rpc ConfirmOrderPaid(ConfirmOrderPaidRequest) returns (ConfirmOrderPaidResponse);
+
+  // CancelOrder is an internal M2M RPC called by payment-service on
+  // webhook deny/cancel/expire or by the payment TTL sweep: releases the
+  // order's held inventory and transitions it to EXPIRED. Idempotent — a
+  // call against an order that isn't PENDING_PAYMENT is a no-op success.
+  rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse);
 }
 
 message OrderItemRequest {
@@ -49,6 +63,22 @@ message GetSeatMapRequest {
 
 message GetSeatMapResponse {
   repeated Seat seats = 1;
+}
+
+message ConfirmOrderPaidRequest {
+  string order_id = 1;
+}
+
+message ConfirmOrderPaidResponse {
+  bool confirmed = 1;
+}
+
+message CancelOrderRequest {
+  string order_id = 1;
+}
+
+message CancelOrderResponse {
+  bool cancelled = 1;
 }
 
 message CreateOrderRequest {

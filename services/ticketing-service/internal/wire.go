@@ -18,6 +18,7 @@ import (
 	ticketingoutbox "github.com/eventhub-id/eventhub-backend/services/ticketing-service/internal/adapter/outbox"
 	"github.com/eventhub-id/eventhub-backend/services/ticketing-service/internal/adapter/postgres"
 	ticketingredis "github.com/eventhub-id/eventhub-backend/services/ticketing-service/internal/adapter/redis"
+	"github.com/eventhub-id/eventhub-backend/services/ticketing-service/internal/adapter/security"
 	"github.com/eventhub-id/eventhub-backend/services/ticketing-service/internal/usecase"
 )
 
@@ -28,6 +29,7 @@ type Config struct {
 	RedisURL         string `env:"REDIS_URL" envRequired:"true"`
 	NATSURL          string `env:"NATS_URL" envDefault:"nats://localhost:4222"`
 	EventServiceAddr string `env:"EVENT_SERVICE_ADDR" envRequired:"true"`
+	TicketQRSecret   string `env:"TICKET_QR_SECRET" envRequired:"true"`
 	GRPCPort         string `env:"GRPC_PORT" envDefault:":9003"`
 	OTLPEndpoint     string `env:"OTLP_ENDPOINT" envDefault:""`
 }
@@ -45,10 +47,11 @@ func (clockAdapter) Now() time.Time { return time.Now() }
 
 // App holds every constructed dependency for the service's lifetime.
 type App struct {
-	Handler      *ticketinggrpc.OrderHandler
-	ExpireOrders *usecase.ExpireOrdersUseCase
-	Relay        *pkgoutbox.Relay
-	Shutdown     func(context.Context) error
+	Handler       *ticketinggrpc.OrderHandler
+	TicketHandler *ticketinggrpc.TicketHandler
+	ExpireOrders  *usecase.ExpireOrdersUseCase
+	Relay         *pkgoutbox.Relay
+	Shutdown      func(context.Context) error
 }
 
 func BuildApp(ctx context.Context, cfg Config) (*App, error) {
@@ -71,7 +74,9 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	queries := sqlc.New(pool)
 	orderRepo := postgres.NewOrderRepository(pool, queries)
 	seatRepo := postgres.NewSeatRepository(pool, queries)
+	ticketRepo := postgres.NewTicketRepository(pool, queries)
 	seatLockCache := ticketingredis.NewSeatLockCache(redisClient)
+	qrSigner := security.NewQRSigner(cfg.TicketQRSecret)
 	outboxStore := postgres.NewOutboxStore(queries)
 	outboxPublisher := ticketingoutbox.NewPublisher(pkgoutbox.NewPublisher(outboxStore))
 	clock := clockAdapter{}
@@ -81,8 +86,13 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	getOrderUC := usecase.NewGetOrderUseCase(orderRepo)
 	getSeatMapUC := usecase.NewGetSeatMapUseCase(eventClient, seatRepo)
 	expireOrdersUC := usecase.NewExpireOrdersUseCase(orderRepo, eventClient, seatLocker, outboxPublisher, clock)
+	confirmOrderPaidUC := usecase.NewConfirmOrderPaidUseCase(orderRepo, seatRepo, ticketRepo, qrSigner, outboxPublisher, clock)
+	cancelOrderUC := usecase.NewCancelOrderUseCase(orderRepo, eventClient, seatLocker, outboxPublisher, clock)
+	listMyTicketsUC := usecase.NewListMyTicketsUseCase(ticketRepo)
+	getTicketUC := usecase.NewGetTicketUseCase(ticketRepo)
 
-	handler := ticketinggrpc.NewOrderHandler(createOrderUC, getOrderUC, getSeatMapUC)
+	handler := ticketinggrpc.NewOrderHandler(createOrderUC, getOrderUC, getSeatMapUC, confirmOrderPaidUC, cancelOrderUC)
+	ticketHandler := ticketinggrpc.NewTicketHandler(listMyTicketsUC, getTicketUC)
 
 	var relay *pkgoutbox.Relay
 	natsPublisher, err := nats.Connect(cfg.NATSURL)
@@ -92,9 +102,10 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	}
 
 	return &App{
-		Handler:      handler,
-		ExpireOrders: expireOrdersUC,
-		Relay:        relay,
+		Handler:       handler,
+		TicketHandler: ticketHandler,
+		ExpireOrders:  expireOrdersUC,
+		Relay:         relay,
 		Shutdown: func(ctx context.Context) error {
 			pool.Close()
 			_ = redisClient.Close()

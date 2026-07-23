@@ -56,3 +56,11 @@ type EventServiceClient interface {
 type SeatLockCache interface {
 	TryLock(ctx context.Context, seatID string, ttl time.Duration) (locked bool, release func(context.Context) error, err error)
 }
+
+// TicketQRSigner mints the single-use QR token per
+// 12-ticketing-module.md §7: base64url(HMAC-SHA256(ticket_id + issued_at +
+// secret_key)) — opaque, cannot be reverse-engineered into a valid ticket
+// for a different ID, and cannot be forged without the server's secret.
+type TicketQRSigner interface {
+	Sign(ticketID string, issuedAt time.Time) string
+}

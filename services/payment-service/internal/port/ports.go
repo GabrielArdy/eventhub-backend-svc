@@ -1,0 +1,47 @@
+package port
+
+import (
+	"context"
+	"time"
+
+	"github.com/eventhub-id/eventhub-backend/services/payment-service/internal/domain"
+)
+
+// EventPublisher writes to the transactional outbox (pkg/outbox), never to
+// NATS directly (05-domain-driven-design.md §5/§6).
+type EventPublisher interface {
+	Publish(ctx context.Context, event domain.DomainEvent) error
+}
+
+type Clock interface {
+	Now() time.Time
+}
+
+// OrderInfo is the subset of ticketing-service's Order this service needs.
+type OrderInfo struct {
+	Status      string
+	UserID      string
+	EventID     string
+	SubtotalIDR int64
+}
+
+// OrderServiceClient crosses the Ticketing / Payments bounded-context
+// boundary via gRPC (05-domain-driven-design.md §6 Conformist pattern).
+type OrderServiceClient interface {
+	GetOrder(ctx context.Context, orderID, userID string) (*OrderInfo, error)
+	// ConfirmPaid implements FR-PAY-004's order-side transition.
+	ConfirmPaid(ctx context.Context, orderID string) error
+	// CancelOrder releases held inventory on webhook deny/cancel/expire
+	// or TTL sweep.
+	CancelOrder(ctx context.Context, orderID string) error
+}
+
+// PaymentGatewayClient abstracts Midtrans/Xendit — PaymentGatewayPolicy's
+// choice between them (circuit-breaker-driven per
+// 05-domain-driven-design.md §4) is out of this pass's scope; the only
+// implementation is a deterministic mock, since no real gateway
+// credentials exist in dev.
+type PaymentGatewayClient interface {
+	CreateVirtualAccount(ctx context.Context, paymentRef string, amountIDR int64) (domain.GatewayInstructions, error)
+	CreateEwallet(ctx context.Context, paymentRef string, amountIDR int64) (domain.GatewayInstructions, error)
+}

@@ -39,17 +39,7 @@ func (uc *ExpireOrdersUseCase) Execute(ctx context.Context) (int, error) {
 			continue
 		}
 
-		seatIDs := make([]domain.SeatID, 0)
-		for _, item := range order.Items {
-			if item.SeatID != nil {
-				seatIDs = append(seatIDs, domain.SeatID(*item.SeatID))
-				continue
-			}
-			_ = uc.events.ReleaseQuota(ctx, string(item.TicketTypeID), item.Quantity)
-		}
-		if len(seatIDs) > 0 {
-			uc.seatLocker.ReleaseSeats(ctx, seatIDs)
-		}
+		releaseOrderInventory(ctx, uc.events, uc.seatLocker, order)
 
 		if err := uc.orders.Update(ctx, order); err != nil {
 			continue

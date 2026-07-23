@@ -24,6 +24,7 @@ type Config struct {
 	NATSURL      string `env:"NATS_URL" envDefault:"nats://localhost:4222"`
 	GRPCPort     string `env:"GRPC_PORT" envDefault:":9002"`
 	OTLPEndpoint string `env:"OTLP_ENDPOINT" envDefault:""`
+	Timezone     string `env:"TZ" envDefault:"Asia/Jakarta"`
 }
 
 func LoadConfig() Config {
@@ -35,7 +36,15 @@ func LoadConfig() Config {
 // a fixed time (18-testing-architecture.md).
 type clockAdapter struct{}
 
-func (clockAdapter) Now() time.Time { return time.Now() }
+func (clockAdapter) Now() time.Time { return time.Now().In(loadTimezone()) }
+
+func loadTimezone() *time.Location {
+	tz, err := time.LoadLocation(config.MustLoad[Config]().Timezone)
+	if err != nil {
+		panic(fmt.Sprintf("failed to load timezone: %v", err))
+	}
+	return tz
+}
 
 // App holds every constructed dependency for the service's lifetime.
 type App struct {

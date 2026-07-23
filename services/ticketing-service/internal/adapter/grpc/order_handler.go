@@ -17,13 +17,27 @@ import (
 type OrderHandler struct {
 	ticketingv1.UnimplementedOrderServiceServer
 
-	createOrder *usecase.CreateOrderUseCase
-	getOrder    *usecase.GetOrderUseCase
-	getSeatMap  *usecase.GetSeatMapUseCase
+	createOrder      *usecase.CreateOrderUseCase
+	getOrder         *usecase.GetOrderUseCase
+	getSeatMap       *usecase.GetSeatMapUseCase
+	confirmOrderPaid *usecase.ConfirmOrderPaidUseCase
+	cancelOrder      *usecase.CancelOrderUseCase
 }
 
-func NewOrderHandler(createOrder *usecase.CreateOrderUseCase, getOrder *usecase.GetOrderUseCase, getSeatMap *usecase.GetSeatMapUseCase) *OrderHandler {
-	return &OrderHandler{createOrder: createOrder, getOrder: getOrder, getSeatMap: getSeatMap}
+func NewOrderHandler(
+	createOrder *usecase.CreateOrderUseCase,
+	getOrder *usecase.GetOrderUseCase,
+	getSeatMap *usecase.GetSeatMapUseCase,
+	confirmOrderPaid *usecase.ConfirmOrderPaidUseCase,
+	cancelOrder *usecase.CancelOrderUseCase,
+) *OrderHandler {
+	return &OrderHandler{
+		createOrder:      createOrder,
+		getOrder:         getOrder,
+		getSeatMap:       getSeatMap,
+		confirmOrderPaid: confirmOrderPaid,
+		cancelOrder:      cancelOrder,
+	}
 }
 
 func (h *OrderHandler) CreateOrder(ctx context.Context, req *ticketingv1.CreateOrderRequest) (*ticketingv1.OrderResponse, error) {
@@ -69,6 +83,20 @@ func (h *OrderHandler) GetSeatMap(ctx context.Context, req *ticketingv1.GetSeatM
 		})
 	}
 	return resp, nil
+}
+
+func (h *OrderHandler) ConfirmOrderPaid(ctx context.Context, req *ticketingv1.ConfirmOrderPaidRequest) (*ticketingv1.ConfirmOrderPaidResponse, error) {
+	if err := h.confirmOrderPaid.Execute(ctx, req.GetOrderId()); err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &ticketingv1.ConfirmOrderPaidResponse{Confirmed: true}, nil
+}
+
+func (h *OrderHandler) CancelOrder(ctx context.Context, req *ticketingv1.CancelOrderRequest) (*ticketingv1.CancelOrderResponse, error) {
+	if err := h.cancelOrder.Execute(ctx, req.GetOrderId()); err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &ticketingv1.CancelOrderResponse{Cancelled: true}, nil
 }
 
 func toProtoOrder(o *domain.Order) *ticketingv1.OrderResponse {
