@@ -39,6 +39,15 @@ service OrderService {
   // order's held inventory and transitions it to EXPIRED. Idempotent — a
   // call against an order that isn't PENDING_PAYMENT is a no-op success.
   rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse);
+
+  // RefundOrder is an internal M2M RPC called by payment-service once a
+  // refund (individual FR-PAY-005 request or FR-PAY-006 bulk cancellation
+  // refund) is approved: marks the order and every one of its ACTIVE
+  // tickets REFUNDED. Refuses (FailedPrecondition) if the order isn't
+  // PAID, the event is currently ONGOING, or any ticket is already USED —
+  // ticketing-service owns these invariants since it owns the data they
+  // guard (05-domain-driven-design.md §6 Conformist pattern).
+  rpc RefundOrder(RefundOrderRequest) returns (RefundOrderResponse);
 }
 
 message OrderItemRequest {
@@ -79,6 +88,14 @@ message CancelOrderRequest {
 
 message CancelOrderResponse {
   bool cancelled = 1;
+}
+
+message RefundOrderRequest {
+  string order_id = 1;
+}
+
+message RefundOrderResponse {
+  bool refunded = 1;
 }
 
 message CreateOrderRequest {

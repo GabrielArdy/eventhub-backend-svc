@@ -10,3 +10,9 @@ SELECT * FROM tickets WHERE user_id = $1 ORDER BY created_at DESC;
 
 -- name: ListTicketsByUserIDAndStatus :many
 SELECT * FROM tickets WHERE user_id = $1 AND status = $2 ORDER BY created_at DESC;
+
+-- name: ListTicketsByOrderID :many
+SELECT * FROM tickets WHERE order_id = $1;
+
+-- name: MarkTicketsRefundedByOrderID :exec
+UPDATE tickets SET status = 'REFUNDED', updated_at = $2 WHERE order_id = $1 AND status = 'ACTIVE';

@@ -22,6 +22,7 @@ type OrderHandler struct {
 	getSeatMap       *usecase.GetSeatMapUseCase
 	confirmOrderPaid *usecase.ConfirmOrderPaidUseCase
 	cancelOrder      *usecase.CancelOrderUseCase
+	refundOrder      *usecase.RefundOrderUseCase
 }
 
 func NewOrderHandler(
@@ -30,6 +31,7 @@ func NewOrderHandler(
 	getSeatMap *usecase.GetSeatMapUseCase,
 	confirmOrderPaid *usecase.ConfirmOrderPaidUseCase,
 	cancelOrder *usecase.CancelOrderUseCase,
+	refundOrder *usecase.RefundOrderUseCase,
 ) *OrderHandler {
 	return &OrderHandler{
 		createOrder:      createOrder,
@@ -37,6 +39,7 @@ func NewOrderHandler(
 		getSeatMap:       getSeatMap,
 		confirmOrderPaid: confirmOrderPaid,
 		cancelOrder:      cancelOrder,
+		refundOrder:      refundOrder,
 	}
 }
 
@@ -97,6 +100,13 @@ func (h *OrderHandler) CancelOrder(ctx context.Context, req *ticketingv1.CancelO
 		return nil, apperrors.ToGRPCStatus(err)
 	}
 	return &ticketingv1.CancelOrderResponse{Cancelled: true}, nil
+}
+
+func (h *OrderHandler) RefundOrder(ctx context.Context, req *ticketingv1.RefundOrderRequest) (*ticketingv1.RefundOrderResponse, error) {
+	if err := h.refundOrder.Execute(ctx, req.GetOrderId()); err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &ticketingv1.RefundOrderResponse{Refunded: true}, nil
 }
 
 func toProtoOrder(o *domain.Order) *ticketingv1.OrderResponse {

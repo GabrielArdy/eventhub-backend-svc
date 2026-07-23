@@ -29,6 +29,12 @@ func ToGRPCStatus(err error) error {
 		return status.Error(codes.FailedPrecondition, "TICKET_TYPE_OFF_SALE")
 	case Is(err, ErrUserQuotaExceeded):
 		return status.Error(codes.FailedPrecondition, "USER_QUOTA_EXCEEDED")
+	case Is(err, ErrNotRefundable):
+		return status.Error(codes.FailedPrecondition, "NOT_REFUNDABLE")
+	case Is(err, ErrTicketAlreadyUsed):
+		return status.Error(codes.FailedPrecondition, "TICKET_ALREADY_USED")
+	case Is(err, ErrEventOngoing):
+		return status.Error(codes.FailedPrecondition, "EVENT_ONGOING")
 	case Is(err, ErrAccountLocked):
 		return status.Error(codes.FailedPrecondition, "ACCOUNT_LOCKED")
 	case Is(err, ErrAccountNotVerified):

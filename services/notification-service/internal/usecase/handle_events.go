@@ -138,3 +138,28 @@ func (h *EventHandlers) HandlePaymentExpired(ctx context.Context, p PaymentExpir
 	h.dispatch.SendPush(ctx, p.UserID, "PaymentExpired", "Payment window expired", "Your order expired before payment completed — the held seats/quota were released.", map[string]string{"order_id": p.OrderID})
 	return nil
 }
+
+type RefundCompletedPayload struct {
+	PaymentID string
+	OrderID   string
+	EventID   string
+	UserID    string
+	AmountIDR int64
+	Reason    string
+}
+
+// HandleRefundCompleted implements FR-PAY-005/006's notification: email +
+// push, fired for both an individual refund request and each payment
+// refunded in a bulk event-cancellation refund. The event doesn't carry
+// the buyer's email, resolved the same way HandlePaymentSucceeded does.
+func (h *EventHandlers) HandleRefundCompleted(ctx context.Context, p RefundCompletedPayload) error {
+	user, err := h.users.GetUser(ctx, p.UserID)
+	if err != nil {
+		return err
+	}
+	subject := "Your EventHub refund has been processed"
+	body := fmt.Sprintf("Your refund of Rp%d has been processed and will appear in your original payment method within 3-7 business days.", p.AmountIDR)
+	h.dispatch.SendEmail(ctx, p.UserID, "RefundCompleted", user.Email, subject, body)
+	h.dispatch.SendPush(ctx, p.UserID, "RefundCompleted", "Refund processed", "Your refund has been processed.", map[string]string{"order_id": p.OrderID})
+	return nil
+}

@@ -514,6 +514,24 @@ components:
         success: { type: boolean, enum: [true] }
         data: { $ref: '#/components/schemas/PaymentObject' }
 
+    RequestRefundRequest:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: { type: string, minLength: 1 }
+
+    RefundResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            refund_id: { type: string }
+            status: { type: string, enum: [COMPLETED, REJECTED] }
+
     WebhookResponse:
       type: object
       required: [success, data]
@@ -1455,6 +1473,47 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         "404":
           description: Payment not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /payments/{id}/refund:
+    post:
+      operationId: requestRefund
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RequestRefundRequest' }
+      responses:
+        "200":
+          description: Refund processed or rejected (FR-PAY-005)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RefundResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the payment's owner
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Payment not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "409":
+          description: Payment is not refundable, ticket already used, or event is ongoing
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }

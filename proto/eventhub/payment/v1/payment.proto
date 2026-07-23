@@ -26,6 +26,14 @@ service PaymentService {
   // in the response, so the Gateway can honor §7's "always 200 OK once the
   // signature verifies" invariant without special-casing.
   rpc ProcessWebhook(ProcessWebhookRequest) returns (ProcessWebhookResponse);
+
+  // RequestRefund implements FR-PAY-005: a buyer requests a refund for
+  // their own PAID payment. Processed synchronously against
+  // ticketing-service's RefundOrder — no admin-review queue in this pass
+  // (11-payment-module.md §8.1 describes an out-of-band admin approval
+  // step; this pass auto-approves any request that passes validation,
+  // documented simplification, see RequestRefundUseCase).
+  rpc RequestRefund(RequestRefundRequest) returns (RefundResponse);
 }
 
 message InitiatePaymentRequest {
@@ -63,4 +71,15 @@ message ProcessWebhookRequest {
 
 message ProcessWebhookResponse {
   bool ok = 1;
+}
+
+message RequestRefundRequest {
+  string payment_id = 1;
+  string user_id = 2;
+  string reason = 3;
+}
+
+message RefundResponse {
+  string refund_id = 1;
+  string status = 2; // COMPLETED | REJECTED
 }

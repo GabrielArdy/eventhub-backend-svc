@@ -45,6 +45,9 @@ var httpStatusByCode = map[string]int{
 	"EVENT_NOT_ON_SALE":             http.StatusConflict,
 	"TICKET_TYPE_OFF_SALE":          http.StatusConflict,
 	"USER_QUOTA_EXCEEDED":           http.StatusConflict,
+	"NOT_REFUNDABLE":                http.StatusConflict,
+	"TICKET_ALREADY_USED":           http.StatusConflict,
+	"EVENT_ONGOING":                 http.StatusUnprocessableEntity,
 	"SERVICE_UNAVAILABLE":           http.StatusServiceUnavailable,
 	"GATEWAY_TIMEOUT":               http.StatusServiceUnavailable,
 }

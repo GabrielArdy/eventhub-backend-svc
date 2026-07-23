@@ -163,3 +163,16 @@ type PaymentExpiredPayload struct {
 func (c *Client) StartPaymentExpiredConsumer(ctx context.Context, handle func(context.Context, PaymentExpiredPayload) error) (jetstream.ConsumeContext, error) {
 	return consume(ctx, c.js, paymentStreamName, "eventhub.payment.PaymentExpired", consumerDurablePrefix+"payment-expired", handle)
 }
+
+type RefundCompletedPayload struct {
+	PaymentID string
+	OrderID   string
+	EventID   string
+	UserID    string
+	AmountIDR int64
+	Reason    string
+}
+
+func (c *Client) StartRefundCompletedConsumer(ctx context.Context, handle func(context.Context, RefundCompletedPayload) error) (jetstream.ConsumeContext, error) {
+	return consume(ctx, c.js, paymentStreamName, "eventhub.payment.RefundCompleted", consumerDurablePrefix+"refund-completed", handle)
+}

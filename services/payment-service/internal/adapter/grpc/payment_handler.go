@@ -20,10 +20,11 @@ type PaymentHandler struct {
 	initiatePayment *usecase.InitiatePaymentUseCase
 	getPayment      *usecase.GetPaymentUseCase
 	processWebhook  *usecase.ProcessWebhookUseCase
+	requestRefund   *usecase.RequestRefundUseCase
 }
 
-func NewPaymentHandler(initiatePayment *usecase.InitiatePaymentUseCase, getPayment *usecase.GetPaymentUseCase, processWebhook *usecase.ProcessWebhookUseCase) *PaymentHandler {
-	return &PaymentHandler{initiatePayment: initiatePayment, getPayment: getPayment, processWebhook: processWebhook}
+func NewPaymentHandler(initiatePayment *usecase.InitiatePaymentUseCase, getPayment *usecase.GetPaymentUseCase, processWebhook *usecase.ProcessWebhookUseCase, requestRefund *usecase.RequestRefundUseCase) *PaymentHandler {
+	return &PaymentHandler{initiatePayment: initiatePayment, getPayment: getPayment, processWebhook: processWebhook, requestRefund: requestRefund}
 }
 
 func (h *PaymentHandler) InitiatePayment(ctx context.Context, req *paymentv1.InitiatePaymentRequest) (*paymentv1.PaymentResponse, error) {
@@ -56,6 +57,14 @@ func (h *PaymentHandler) ProcessWebhook(ctx context.Context, req *paymentv1.Proc
 		return nil, apperrors.ToGRPCStatus(err)
 	}
 	return &paymentv1.ProcessWebhookResponse{Ok: ok}, nil
+}
+
+func (h *PaymentHandler) RequestRefund(ctx context.Context, req *paymentv1.RequestRefundRequest) (*paymentv1.RefundResponse, error) {
+	refund, err := h.requestRefund.Execute(ctx, req.GetPaymentId(), req.GetUserId(), req.GetReason())
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &paymentv1.RefundResponse{RefundId: string(refund.ID), Status: string(refund.Status)}, nil
 }
 
 func toProtoPayment(p *domain.Payment) *paymentv1.PaymentResponse {

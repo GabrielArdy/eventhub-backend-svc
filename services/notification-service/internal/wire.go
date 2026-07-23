@@ -148,6 +148,16 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	}
 	consumeContexts = append(consumeContexts, paymentExpiredCC)
 
+	refundCompletedCC, err := natsClient.StartRefundCompletedConsumer(ctx, func(ctx context.Context, p nats.RefundCompletedPayload) error {
+		return handlers.HandleRefundCompleted(ctx, usecase.RefundCompletedPayload{
+			PaymentID: p.PaymentID, OrderID: p.OrderID, EventID: p.EventID, UserID: p.UserID, AmountIDR: p.AmountIDR, Reason: p.Reason,
+		})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("start refund-completed consumer: %w", err)
+	}
+	consumeContexts = append(consumeContexts, refundCompletedCC)
+
 	return &App{
 		Handler:         handler,
 		ConsumeContexts: consumeContexts,

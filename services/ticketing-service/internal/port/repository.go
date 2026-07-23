@@ -69,4 +69,12 @@ type TicketRepository interface {
 	// FindByUserID returns the caller's tickets newest-first, optionally
 	// filtered by status (empty string means no filter) — FR-TKT-007.
 	FindByUserID(ctx context.Context, userID string, status string) ([]*domain.Ticket, error)
+	// FindByOrderID returns every ticket belonging to an order — used by
+	// RefundOrderUseCase to check none are already USED before refunding.
+	FindByOrderID(ctx context.Context, orderID string) ([]*domain.Ticket, error)
+	// MarkRefundedByOrderID transitions every ACTIVE ticket on the order to
+	// REFUNDED in one statement (FR-PAY-005/006) — the caller has already
+	// verified none are USED, so this is a plain bulk status update, not a
+	// per-ticket domain round trip like InsertBatch's creation path.
+	MarkRefundedByOrderID(ctx context.Context, orderID string, now time.Time) error
 }

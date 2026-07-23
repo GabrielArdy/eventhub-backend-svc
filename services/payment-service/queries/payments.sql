@@ -20,3 +20,6 @@ SELECT * FROM payments
 WHERE status = 'WAITING_PAYMENT' AND expires_at <= sqlc.arg(expires_at)
 ORDER BY expires_at
 LIMIT sqlc.arg(row_limit)::int;
+
+-- name: ListPaidPaymentsByEventID :many
+SELECT * FROM payments WHERE event_id = $1 AND status = 'PAID';

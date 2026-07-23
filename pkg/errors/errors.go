@@ -27,6 +27,13 @@ var (
 	ErrTicketTypeOffSale = errors.New("ticket type is outside its sale window or inactive")
 	ErrUserQuotaExceeded = errors.New("user's per-event ticket quota exceeded")
 
+	// Refund domain errors (FR-PAY-005/006, shared by payment-service and
+	// ticketing-service since both a Payment and an Order can be the
+	// resource a refund attempt is refused against).
+	ErrNotRefundable     = errors.New("resource is not in a refundable state")
+	ErrTicketAlreadyUsed = errors.New("ticket has already been used")
+	ErrEventOngoing      = errors.New("event is currently ongoing")
+
 	// Identity & Access domain errors (auth-service).
 	ErrAccountLocked        = errors.New("account is locked")
 	ErrAccountNotVerified   = errors.New("account email is not verified")

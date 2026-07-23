@@ -24,4 +24,14 @@ type PaymentRepository interface {
 	// FindExpirable returns every WAITING_PAYMENT payment whose ExpiresAt
 	// has passed, for the background TTL sweep (BR-PAY-001).
 	FindExpirable(ctx context.Context, now time.Time, limit int) ([]*domain.Payment, error)
+	// FindPaidByEventID returns every PAID payment for an event — feeds
+	// BulkRefundUseCase's FR-PAY-006 fan-out on EventCancelled.
+	FindPaidByEventID(ctx context.Context, eventID string) ([]*domain.Payment, error)
+}
+
+// RefundRepository persists Refund audit rows — always inserted, whether
+// the refund attempt succeeded or was rejected. Insert populates r.ID from
+// the generated row.
+type RefundRepository interface {
+	Insert(ctx context.Context, r *domain.Refund) error
 }

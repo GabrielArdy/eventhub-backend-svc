@@ -16,6 +16,12 @@ func translateDomainErr(err error) error {
 		return nil
 	case apperrors.Is(err, domain.ErrOrderNotPending):
 		return apperrors.ErrOrderNotPending
+	case apperrors.Is(err, domain.ErrOrderNotPaid):
+		return apperrors.ErrNotRefundable
+	case apperrors.Is(err, domain.ErrTicketAlreadyUsed):
+		return apperrors.ErrTicketAlreadyUsed
+	case apperrors.Is(err, domain.ErrEventOngoing):
+		return apperrors.ErrEventOngoing
 	default:
 		return err
 	}

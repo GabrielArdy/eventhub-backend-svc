@@ -52,3 +52,8 @@ func (c *Client) CancelOrder(ctx context.Context, orderID string) error {
 	_, err := c.stub.CancelOrder(ctx, &ticketingv1.CancelOrderRequest{OrderId: orderID})
 	return err
 }
+
+func (c *Client) RefundOrder(ctx context.Context, orderID string) error {
+	_, err := c.stub.RefundOrder(ctx, &ticketingv1.RefundOrderRequest{OrderId: orderID})
+	return err
+}

@@ -60,6 +60,33 @@ func (h *PaymentHandler) GetPayment(ctx context.Context, request generated.GetPa
 	return generated.GetPayment200JSONResponse{Success: true, Data: toPaymentObject(resp)}, nil
 }
 
+func (h *PaymentHandler) RequestRefund(ctx context.Context, request generated.RequestRefundRequestObject) (generated.RequestRefundResponseObject, error) {
+	resp, err := h.payments.RequestRefund(ctx, &paymentv1.RequestRefundRequest{
+		PaymentId: request.Id,
+		UserId:    userIDFromCtx(ctx),
+		Reason:    request.Body.Reason,
+	})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		switch apiErr.HTTPStatus {
+		case http.StatusNotFound:
+			return generated.RequestRefund404JSONResponse(errorBody(apiErr)), nil
+		case http.StatusForbidden:
+			return generated.RequestRefund403JSONResponse(errorBody(apiErr)), nil
+		case http.StatusConflict:
+			return generated.RequestRefund409JSONResponse(errorBody(apiErr)), nil
+		default:
+			return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+		}
+	}
+	out := generated.RequestRefund200JSONResponse{Success: true}
+	refundID := resp.GetRefundId()
+	status := generated.RefundResponseDataStatus(resp.GetStatus())
+	out.Data.RefundId = &refundID
+	out.Data.Status = &status
+	return out, nil
+}
+
 // ProcessWebhook forwards the raw, unparsed request body to
 // payment-service so its HMAC check runs against exactly what the gateway
 // sent — re-serializing a parsed struct could produce different bytes and

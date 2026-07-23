@@ -34,6 +34,11 @@ type OrderServiceClient interface {
 	// CancelOrder releases held inventory on webhook deny/cancel/expire
 	// or TTL sweep.
 	CancelOrder(ctx context.Context, orderID string) error
+	// RefundOrder implements FR-PAY-005/006's ticketing-side transition:
+	// marks the order and its tickets REFUNDED. Returns a FailedPrecondition
+	// error (mapped to apperrors.ErrNotRefundable/ErrTicketAlreadyUsed/
+	// ErrEventOngoing) if ticketing-service refuses the refund.
+	RefundOrder(ctx context.Context, orderID string) error
 }
 
 // PaymentGatewayClient abstracts Midtrans/Xendit — PaymentGatewayPolicy's

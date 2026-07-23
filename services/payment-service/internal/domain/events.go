@@ -42,3 +42,17 @@ type PaymentExpired struct {
 }
 
 func (PaymentExpired) EventType() string { return "PaymentExpired" }
+
+// RefundCompleted is consumed by notification-service (email + push,
+// FR-PAY-005/006). Fired for both an individual refund request and each
+// payment refunded in a bulk event-cancellation refund.
+type RefundCompleted struct {
+	PaymentID string
+	OrderID   string
+	EventID   string
+	UserID    string
+	AmountIDR int64
+	Reason    string
+}
+
+func (RefundCompleted) EventType() string { return "RefundCompleted" }

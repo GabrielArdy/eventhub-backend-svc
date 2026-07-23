@@ -3,6 +3,7 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -84,6 +85,21 @@ func (r *TicketRepository) FindByUserID(ctx context.Context, userID string, stat
 		return nil, err
 	}
 	return toDomainTickets(rows), nil
+}
+
+func (r *TicketRepository) FindByOrderID(ctx context.Context, orderID string) ([]*domain.Ticket, error) {
+	rows, err := r.queries.ListTicketsByOrderID(ctx, uuidToPg(orderID))
+	if err != nil {
+		return nil, err
+	}
+	return toDomainTickets(rows), nil
+}
+
+func (r *TicketRepository) MarkRefundedByOrderID(ctx context.Context, orderID string, now time.Time) error {
+	return r.queries.MarkTicketsRefundedByOrderID(ctx, sqlc.MarkTicketsRefundedByOrderIDParams{
+		OrderID:   uuidToPg(orderID),
+		UpdatedAt: toPgTimestamptz(now),
+	})
 }
 
 func toDomainTicket(row sqlc.Ticket) *domain.Ticket {

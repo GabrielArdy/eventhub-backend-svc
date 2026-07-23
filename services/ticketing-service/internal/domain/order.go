@@ -108,3 +108,16 @@ func (o *Order) MarkPaid(now time.Time) error {
 	o.UpdatedAt = now
 	return nil
 }
+
+// MarkRefunded transitions PAID -> REFUNDED (FR-PAY-005/006), called by
+// RefundOrderUseCase. Ticket-level USED/event-ONGOING checks happen in the
+// use case, before this is called — this method only enforces the order's
+// own state invariant.
+func (o *Order) MarkRefunded(now time.Time) error {
+	if o.Status != StatusPaid {
+		return ErrOrderNotPaid
+	}
+	o.Status = StatusRefunded
+	o.UpdatedAt = now
+	return nil
+}

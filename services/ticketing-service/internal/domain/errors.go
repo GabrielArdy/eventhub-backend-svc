@@ -12,4 +12,6 @@ var (
 	ErrNegativeAmount    = errors.New("amount cannot be negative")
 	ErrOrderNotPending   = errors.New("order is not in a pending state")
 	ErrTicketAlreadyUsed = errors.New("ticket has already been used")
+	ErrOrderNotPaid      = errors.New("order is not in a paid state")
+	ErrEventOngoing      = errors.New("event is currently ongoing")
 )

@@ -110,3 +110,14 @@ func (p *Payment) Expire(now time.Time) error {
 	p.UpdatedAt = now
 	return nil
 }
+
+// MarkRefunded transitions PAID -> REFUNDED (FR-PAY-005/006), called once
+// ticketing-service's RefundOrder has succeeded.
+func (p *Payment) MarkRefunded(now time.Time) error {
+	if p.Status != StatusPaid {
+		return ErrPaymentNotPaid
+	}
+	p.Status = StatusRefunded
+	p.UpdatedAt = now
+	return nil
+}

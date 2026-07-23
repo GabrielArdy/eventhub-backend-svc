@@ -93,3 +93,15 @@ func (r *PaymentRepository) FindExpirable(ctx context.Context, now time.Time, li
 	}
 	return payments, nil
 }
+
+func (r *PaymentRepository) FindPaidByEventID(ctx context.Context, eventID string) ([]*domain.Payment, error) {
+	rows, err := r.queries.ListPaidPaymentsByEventID(ctx, eventID)
+	if err != nil {
+		return nil, err
+	}
+	payments := make([]*domain.Payment, 0, len(rows))
+	for _, row := range rows {
+		payments = append(payments, toDomainPayment(row))
+	}
+	return payments, nil
+}

@@ -104,7 +104,11 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      nats:
+        condition: service_started
       ticketing-service:
+        condition: service_started
+      event-service:
         condition: service_started
     environment:
       DATABASE_URL: "postgres://eventhub:eventhub@postgres:5432/eventhub_payment?sslmode=disable"

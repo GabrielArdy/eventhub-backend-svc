@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/nats-io/nats.go/jetstream"
+
 	"github.com/eventhub-id/eventhub-backend/pkg/config"
 	pkgoutbox "github.com/eventhub-id/eventhub-backend/pkg/outbox"
 	"github.com/eventhub-id/eventhub-backend/services/payment-service/generated/sqlc"
@@ -43,10 +45,11 @@ func (clockAdapter) Now() time.Time { return time.Now() }
 
 // App holds every constructed dependency for the service's lifetime.
 type App struct {
-	Handler        *paymentgrpc.PaymentHandler
-	ExpirePayments *usecase.ExpirePaymentsUseCase
-	Relay          *pkgoutbox.Relay
-	Shutdown       func(context.Context) error
+	Handler         *paymentgrpc.PaymentHandler
+	ExpirePayments  *usecase.ExpirePaymentsUseCase
+	Relay           *pkgoutbox.Relay
+	ConsumeContexts []jetstream.ConsumeContext
+	Shutdown        func(context.Context) error
 }
 
 func BuildApp(ctx context.Context, cfg Config) (*App, error) {
@@ -62,6 +65,7 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 
 	queries := sqlc.New(pool)
 	paymentRepo := postgres.NewPaymentRepository(pool, queries)
+	refundRepo := postgres.NewRefundRepository(queries)
 	outboxStore := postgres.NewOutboxStore(queries)
 	outboxPublisher := paymentoutbox.NewPublisher(pkgoutbox.NewPublisher(outboxStore))
 	gateway := mockgateway.New()
@@ -71,8 +75,10 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	getPaymentUC := usecase.NewGetPaymentUseCase(paymentRepo)
 	processWebhookUC := usecase.NewProcessWebhookUseCase(paymentRepo, orderClient, outboxPublisher, clock, cfg.WebhookSecret)
 	expirePaymentsUC := usecase.NewExpirePaymentsUseCase(paymentRepo, orderClient, outboxPublisher, clock)
+	requestRefundUC := usecase.NewRequestRefundUseCase(paymentRepo, refundRepo, orderClient, outboxPublisher, clock)
+	bulkRefundUC := usecase.NewBulkRefundUseCase(paymentRepo, refundRepo, orderClient, outboxPublisher, clock)
 
-	handler := paymentgrpc.NewPaymentHandler(initiatePaymentUC, getPaymentUC, processWebhookUC)
+	handler := paymentgrpc.NewPaymentHandler(initiatePaymentUC, getPaymentUC, processWebhookUC, requestRefundUC)
 
 	var relay *pkgoutbox.Relay
 	natsPublisher, err := nats.Connect(cfg.NATSURL)
@@ -81,11 +87,28 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 		relay = pkgoutbox.NewRelay(relaySource, natsPublisher, "eventhub.payment")
 	}
 
+	var consumeContexts []jetstream.ConsumeContext
+	natsConsumer, err := nats.ConnectConsumer(cfg.NATSURL)
+	if err != nil {
+		return nil, fmt.Errorf("connect nats consumer: %w", err)
+	}
+	eventCancelledCC, err := natsConsumer.StartEventCancelledConsumer(ctx, func(ctx context.Context, p nats.EventCancelledPayload) error {
+		return bulkRefundUC.Execute(ctx, p.EventID, p.Reason)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("start event-cancelled consumer: %w", err)
+	}
+	consumeContexts = append(consumeContexts, eventCancelledCC)
+
 	return &App{
-		Handler:        handler,
-		ExpirePayments: expirePaymentsUC,
-		Relay:          relay,
+		Handler:         handler,
+		ExpirePayments:  expirePaymentsUC,
+		Relay:           relay,
+		ConsumeContexts: consumeContexts,
 		Shutdown: func(ctx context.Context) error {
+			for _, cc := range consumeContexts {
+				cc.Stop()
+			}
 			pool.Close()
 			return orderClient.Close()
 		},

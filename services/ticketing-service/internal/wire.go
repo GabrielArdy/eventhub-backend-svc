@@ -88,10 +88,11 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	expireOrdersUC := usecase.NewExpireOrdersUseCase(orderRepo, eventClient, seatLocker, outboxPublisher, clock)
 	confirmOrderPaidUC := usecase.NewConfirmOrderPaidUseCase(orderRepo, seatRepo, ticketRepo, qrSigner, outboxPublisher, clock)
 	cancelOrderUC := usecase.NewCancelOrderUseCase(orderRepo, eventClient, seatLocker, outboxPublisher, clock)
+	refundOrderUC := usecase.NewRefundOrderUseCase(orderRepo, ticketRepo, eventClient, clock)
 	listMyTicketsUC := usecase.NewListMyTicketsUseCase(ticketRepo)
 	getTicketUC := usecase.NewGetTicketUseCase(ticketRepo)
 
-	handler := ticketinggrpc.NewOrderHandler(createOrderUC, getOrderUC, getSeatMapUC, confirmOrderPaidUC, cancelOrderUC)
+	handler := ticketinggrpc.NewOrderHandler(createOrderUC, getOrderUC, getSeatMapUC, confirmOrderPaidUC, cancelOrderUC, refundOrderUC)
 	ticketHandler := ticketinggrpc.NewTicketHandler(listMyTicketsUC, getTicketUC)
 
 	var relay *pkgoutbox.Relay

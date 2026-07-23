@@ -10,4 +10,5 @@ var (
 	ErrNegativeAmount    = errors.New("amount cannot be negative")
 	ErrInvalidMethod     = errors.New("unsupported payment method")
 	ErrPaymentNotPending = errors.New("payment is not in a waiting-payment state")
+	ErrPaymentNotPaid    = errors.New("payment is not in a paid state")
 )
