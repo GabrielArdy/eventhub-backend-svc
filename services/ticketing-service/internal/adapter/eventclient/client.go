@@ -40,6 +40,10 @@ func (c *Client) GetEvent(ctx context.Context, eventID string) (*port.EventInfo,
 		Status:      e.GetStatus(),
 		TicketTypes: make(map[string]port.TicketTypeInfo, len(e.GetTicketTypes())),
 	}
+	if layout := e.GetLayout(); layout != nil {
+		info.LayoutType = layout.GetType()
+		info.LayoutData = layout.GetData()
+	}
 	for _, tt := range e.GetTicketTypes() {
 		info.TicketTypes[tt.GetId()] = port.TicketTypeInfo{
 			PriceIDR:    tt.GetPrice().GetAmountIdr(),

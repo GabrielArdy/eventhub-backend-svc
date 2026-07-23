@@ -359,6 +359,10 @@ components:
       properties:
         ticket_type_id: { type: string }
         quantity: { type: integer, minimum: 1 }
+        seat_ids:
+          type: array
+          items: { type: string }
+          description: Required (one per ticket) for SEAT_MAP events; ignored for ZONE events.
 
     CreateOrderRequest:
       type: object
@@ -402,6 +406,26 @@ components:
       properties:
         success: { type: boolean, enum: [true] }
         data: { $ref: '#/components/schemas/OrderObject' }
+
+    SeatObject:
+      type: object
+      properties:
+        id: { type: string }
+        row_label: { type: string }
+        seat_number: { type: string }
+        status: { type: string, enum: [AVAILABLE, LOCKED, SOLD, UNAVAILABLE] }
+
+    SeatMapResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            seats:
+              type: array
+              items: { $ref: '#/components/schemas/SeatObject' }
 
 paths:
   /auth/register:
@@ -898,6 +922,28 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         "409":
           description: Event already has 10 ticket types
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /tickets/events/{id}/seat-map:
+    get:
+      operationId: getSeatMap
+      security: []
+      description: Real-time seat availability snapshot for a SEAT_MAP event (FR-SEAT-001).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Current per-seat status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SeatMapResponse' }
+        "404":
+          description: Event not found or not a SEAT_MAP event
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }

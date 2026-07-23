@@ -25,11 +25,10 @@ func NewOrderRepository(pool *pgxpool.Pool, q *sqlc.Queries) *OrderRepository {
 	return &OrderRepository{pool: pool, queries: q}
 }
 
-// Save persists the Order aggregate and its child Items in a single
-// transaction. Items are immutable once created in this pass's scope (no
-// UpdateOrderItem use case exists), so only a fresh (ID=="") Order ever
-// has Items to insert.
-func (r *OrderRepository) Save(ctx context.Context, o *domain.Order) error {
+// Insert persists a brand-new Order and its child Items in a single
+// transaction. o.ID must already be set by the caller (see the
+// OrderRepository interface doc for why).
+func (r *OrderRepository) Insert(ctx context.Context, o *domain.Order) error {
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return err
@@ -38,24 +37,21 @@ func (r *OrderRepository) Save(ctx context.Context, o *domain.Order) error {
 
 	q := r.queries.WithTx(tx)
 
-	if o.ID == "" {
-		row, err := q.InsertOrder(ctx, toInsertOrderParams(o))
-		if err != nil {
-			return err
-		}
-		o.ID = domain.OrderID(pgToUUID(row.ID))
-		for i := range o.Items {
-			if err := q.InsertOrderItem(ctx, toInsertOrderItemParams(o.ID, &o.Items[i])); err != nil {
-				return err
-			}
-		}
-	} else {
-		if err := q.UpdateOrder(ctx, toUpdateOrderParams(o)); err != nil {
+	if _, err := q.InsertOrder(ctx, toInsertOrderParams(o)); err != nil {
+		return err
+	}
+	for i := range o.Items {
+		if err := q.InsertOrderItem(ctx, toInsertOrderItemParams(o.ID, &o.Items[i])); err != nil {
 			return err
 		}
 	}
 
 	return tx.Commit(ctx)
+}
+
+// Update persists a status transition on an existing Order.
+func (r *OrderRepository) Update(ctx context.Context, o *domain.Order) error {
+	return r.queries.UpdateOrder(ctx, toUpdateOrderParams(o))
 }
 
 func (r *OrderRepository) FindByID(ctx context.Context, id domain.OrderID) (*domain.Order, error) {

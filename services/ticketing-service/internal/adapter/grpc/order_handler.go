@@ -19,10 +19,11 @@ type OrderHandler struct {
 
 	createOrder *usecase.CreateOrderUseCase
 	getOrder    *usecase.GetOrderUseCase
+	getSeatMap  *usecase.GetSeatMapUseCase
 }
 
-func NewOrderHandler(createOrder *usecase.CreateOrderUseCase, getOrder *usecase.GetOrderUseCase) *OrderHandler {
-	return &OrderHandler{createOrder: createOrder, getOrder: getOrder}
+func NewOrderHandler(createOrder *usecase.CreateOrderUseCase, getOrder *usecase.GetOrderUseCase, getSeatMap *usecase.GetSeatMapUseCase) *OrderHandler {
+	return &OrderHandler{createOrder: createOrder, getOrder: getOrder, getSeatMap: getSeatMap}
 }
 
 func (h *OrderHandler) CreateOrder(ctx context.Context, req *ticketingv1.CreateOrderRequest) (*ticketingv1.OrderResponse, error) {
@@ -31,6 +32,7 @@ func (h *OrderHandler) CreateOrder(ctx context.Context, req *ticketingv1.CreateO
 		items = append(items, usecase.CreateOrderItemInput{
 			TicketTypeID: item.GetTicketTypeId(),
 			Quantity:     int(item.GetQuantity()),
+			SeatIDs:      item.GetSeatIds(),
 		})
 	}
 	order, err := h.createOrder.Execute(ctx, usecase.CreateOrderInput{
@@ -50,6 +52,23 @@ func (h *OrderHandler) GetOrder(ctx context.Context, req *ticketingv1.GetOrderRe
 		return nil, apperrors.ToGRPCStatus(err)
 	}
 	return toProtoOrder(order), nil
+}
+
+func (h *OrderHandler) GetSeatMap(ctx context.Context, req *ticketingv1.GetSeatMapRequest) (*ticketingv1.GetSeatMapResponse, error) {
+	seats, err := h.getSeatMap.Execute(ctx, req.GetEventId())
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	resp := &ticketingv1.GetSeatMapResponse{Seats: make([]*ticketingv1.Seat, 0, len(seats))}
+	for _, s := range seats {
+		resp.Seats = append(resp.Seats, &ticketingv1.Seat{
+			Id:         string(s.ID),
+			RowLabel:   s.RowLabel,
+			SeatNumber: s.SeatNumber,
+			Status:     string(s.Status),
+		})
+	}
+	return resp, nil
 }
 
 func toProtoOrder(o *domain.Order) *ticketingv1.OrderResponse {

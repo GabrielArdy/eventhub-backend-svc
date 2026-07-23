@@ -31,6 +31,8 @@ type TicketTypeInfo struct {
 // EventInfo is the subset of event-service's Event this service needs.
 type EventInfo struct {
 	Status      string
+	LayoutType  string // "" | ZONE | SEAT_MAP
+	LayoutData  []byte // opaque JSON, only meaningful when LayoutType == SEAT_MAP
 	TicketTypes map[string]TicketTypeInfo // keyed by ticket_type_id
 }
 
@@ -44,4 +46,13 @@ type EventServiceClient interface {
 	// when the reservation would exceed remaining quota.
 	ReserveQuota(ctx context.Context, ticketTypeID string, qty int) (bool, error)
 	ReleaseQuota(ctx context.Context, ticketTypeID string, qty int) error
+}
+
+// SeatLockCache is the Redis fast-path check from
+// 13-seat-reservation-module.md §5.2 — an atomic check-and-set with TTL.
+// TryLock returns (false, nil, nil) — not an error — when the seat is
+// already locked by someone else, the fail-fast "someone beat you to this"
+// case. release is nil unless locked is true.
+type SeatLockCache interface {
+	TryLock(ctx context.Context, seatID string, ttl time.Duration) (locked bool, release func(context.Context) error, err error)
 }

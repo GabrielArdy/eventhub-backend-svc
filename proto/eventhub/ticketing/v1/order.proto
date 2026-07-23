@@ -20,11 +20,35 @@ service OrderService {
   rpc CreateOrder(CreateOrderRequest) returns (OrderResponse);
 
   rpc GetOrder(GetOrderRequest) returns (OrderResponse);
+
+  // GetSeatMap returns the real-time per-seat status snapshot for a
+  // SEAT_MAP event (FR-SEAT-001's REST/poll fallback — the WebSocket push
+  // variant is out of this pass's scope).
+  rpc GetSeatMap(GetSeatMapRequest) returns (GetSeatMapResponse);
 }
 
 message OrderItemRequest {
   string ticket_type_id = 1;
   int32 quantity = 2;
+  // seat_ids is required (len must equal quantity) when the event's
+  // layout is SEAT_MAP; ignored for ZONE events
+  // (13-seat-reservation-module.md §4.1).
+  repeated string seat_ids = 3;
+}
+
+message Seat {
+  string id = 1;
+  string row_label = 2;
+  string seat_number = 3;
+  string status = 4; // AVAILABLE | LOCKED | SOLD | UNAVAILABLE
+}
+
+message GetSeatMapRequest {
+  string event_id = 1;
+}
+
+message GetSeatMapResponse {
+  repeated Seat seats = 1;
 }
 
 message CreateOrderRequest {

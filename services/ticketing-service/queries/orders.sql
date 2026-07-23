@@ -1,6 +1,9 @@
 -- name: InsertOrder :one
-INSERT INTO orders (user_id, event_id, status, expires_at, subtotal_idr, platform_fee_idr, gateway_fee_idr, total_idr, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+-- id is caller-supplied (not DB-generated) so SEAT_MAP orders can lock
+-- seats under the order's own ID before this row exists
+-- (13-seat-reservation-module.md §5.2).
+INSERT INTO orders (id, user_id, event_id, status, expires_at, subtotal_idr, platform_fee_idr, gateway_fee_idr, total_idr, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING *;
 
 -- name: UpdateOrder :exec

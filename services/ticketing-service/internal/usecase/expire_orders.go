@@ -13,18 +13,20 @@ import (
 // (no job queue in this stack; a ticker sweep is the pragmatic equivalent
 // for the current scale).
 type ExpireOrdersUseCase struct {
-	orders port.OrderRepository
-	events port.EventServiceClient
-	pub    port.EventPublisher
-	clock  port.Clock
+	orders     port.OrderRepository
+	events     port.EventServiceClient
+	seatLocker *SeatLocker
+	pub        port.EventPublisher
+	clock      port.Clock
 }
 
-func NewExpireOrdersUseCase(orders port.OrderRepository, events port.EventServiceClient, pub port.EventPublisher, clock port.Clock) *ExpireOrdersUseCase {
-	return &ExpireOrdersUseCase{orders: orders, events: events, pub: pub, clock: clock}
+func NewExpireOrdersUseCase(orders port.OrderRepository, events port.EventServiceClient, seatLocker *SeatLocker, pub port.EventPublisher, clock port.Clock) *ExpireOrdersUseCase {
+	return &ExpireOrdersUseCase{orders: orders, events: events, seatLocker: seatLocker, pub: pub, clock: clock}
 }
 
 // Execute expires every PENDING_PAYMENT order past its ExpiresAt and
-// releases the corresponding inventory back to event-service.
+// releases the corresponding inventory — seat locks (SeatID set) via
+// SeatLocker, ZONE quota (SeatID nil) via event-service.
 func (uc *ExpireOrdersUseCase) Execute(ctx context.Context) (int, error) {
 	now := uc.clock.Now()
 	orders, err := uc.orders.FindExpirable(ctx, now, 100)
@@ -36,10 +38,20 @@ func (uc *ExpireOrdersUseCase) Execute(ctx context.Context) (int, error) {
 		if err := order.Expire(now); err != nil {
 			continue
 		}
+
+		seatIDs := make([]domain.SeatID, 0)
 		for _, item := range order.Items {
+			if item.SeatID != nil {
+				seatIDs = append(seatIDs, domain.SeatID(*item.SeatID))
+				continue
+			}
 			_ = uc.events.ReleaseQuota(ctx, string(item.TicketTypeID), item.Quantity)
 		}
-		if err := uc.orders.Save(ctx, order); err != nil {
+		if len(seatIDs) > 0 {
+			uc.seatLocker.ReleaseSeats(ctx, seatIDs)
+		}
+
+		if err := uc.orders.Update(ctx, order); err != nil {
 			continue
 		}
 		_ = uc.pub.Publish(ctx, domain.OrderExpired{

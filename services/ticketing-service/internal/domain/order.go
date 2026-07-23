@@ -20,10 +20,14 @@ const OrderExpiryWindow = 10 * time.Minute
 
 // OrderItem references TicketTypeID as an opaque ID from the Event
 // Management context — never dereferenced in-process
-// (05-domain-driven-design.md §3.3). Seats are out of this pass's scope;
-// only ZONE (quantity-based) items are supported.
+// (05-domain-driven-design.md §3.3). For a SEAT_MAP event, one OrderItem
+// is created per seat (Quantity always 1, SeatID set); for a ZONE event,
+// one aggregated OrderItem per ticket type (SeatID nil, Quantity may be
+// >1) — this lets the expiry sweep know exactly which seat locks to
+// release without re-deriving them from anywhere else.
 type OrderItem struct {
 	TicketTypeID TicketTypeID
+	SeatID       *string
 	Quantity     int
 	UnitPrice    Money
 	Subtotal     Money

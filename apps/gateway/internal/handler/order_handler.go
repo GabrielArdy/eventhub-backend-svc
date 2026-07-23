@@ -30,9 +30,14 @@ func (h *OrderHandler) CreateOrder(ctx context.Context, request generated.Create
 	body := request.Body
 	items := make([]*ticketingv1.OrderItemRequest, 0, len(body.Items))
 	for _, item := range body.Items {
+		var seatIDs []string
+		if item.SeatIds != nil {
+			seatIDs = *item.SeatIds
+		}
 		items = append(items, &ticketingv1.OrderItemRequest{
 			TicketTypeId: item.TicketTypeId,
 			Quantity:     int32(item.Quantity),
+			SeatIds:      seatIDs,
 		})
 	}
 	resp, err := h.orders.CreateOrder(ctx, &ticketingv1.CreateOrderRequest{
@@ -70,6 +75,30 @@ func (h *OrderHandler) GetOrder(ctx context.Context, request generated.GetOrderR
 		}
 	}
 	return generated.GetOrder200JSONResponse{Success: true, Data: toOrderObject(resp)}, nil
+}
+
+func (h *OrderHandler) GetSeatMap(ctx context.Context, request generated.GetSeatMapRequestObject) (generated.GetSeatMapResponseObject, error) {
+	resp, err := h.orders.GetSeatMap(ctx, &ticketingv1.GetSeatMapRequest{EventId: request.Id})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		if apiErr.HTTPStatus == http.StatusNotFound {
+			return generated.GetSeatMap404JSONResponse(errorBody(apiErr)), nil
+		}
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.GetSeatMap200JSONResponse{Success: true}
+	seats := make([]generated.SeatObject, 0, len(resp.GetSeats()))
+	for _, s := range resp.GetSeats() {
+		status := generated.SeatObjectStatus(s.GetStatus())
+		seats = append(seats, generated.SeatObject{
+			Id:         strPtr(s.GetId()),
+			RowLabel:   strPtr(s.GetRowLabel()),
+			SeatNumber: strPtr(s.GetSeatNumber()),
+			Status:     &status,
+		})
+	}
+	out.Data.Seats = &seats
+	return out, nil
 }
 
 func toOrderObject(o *ticketingv1.OrderResponse) generated.OrderObject {

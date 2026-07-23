@@ -15,6 +15,8 @@ func ToGRPCStatus(err error) error {
 		return nil
 	case Is(err, ErrSeatNotAvailable):
 		return status.Error(codes.FailedPrecondition, "SEAT_LOCKED")
+	case Is(err, ErrSeatSold):
+		return status.Error(codes.FailedPrecondition, "SEAT_SOLD")
 	case Is(err, ErrQuotaExceeded):
 		return status.Error(codes.FailedPrecondition, "QUOTA_EXCEEDED")
 	case Is(err, ErrOrderNotPending):

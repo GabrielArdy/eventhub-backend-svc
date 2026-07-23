@@ -39,8 +39,17 @@ func fromPgTimestamptz(t pgtype.Timestamptz) time.Time {
 	return t.Time
 }
 
+func fromPgTimestamptzPtr(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	tm := t.Time
+	return &tm
+}
+
 func toInsertOrderParams(o *domain.Order) sqlc.InsertOrderParams {
 	return sqlc.InsertOrderParams{
+		ID:             uuidToPg(string(o.ID)),
 		UserID:         o.UserID,
 		EventID:        o.EventID,
 		Status:         sqlc.OrderStatus(o.Status),
@@ -91,6 +100,7 @@ func toInsertOrderItemParams(orderID domain.OrderID, item *domain.OrderItem) sql
 		Quantity:     int32(item.Quantity),
 		UnitPriceIdr: item.UnitPrice.AmountIDR(),
 		SubtotalIdr:  item.Subtotal.AmountIDR(),
+		SeatID:       item.SeatID,
 	}
 }
 
@@ -99,6 +109,7 @@ func toDomainOrderItem(row sqlc.OrderItem) domain.OrderItem {
 	subtotal, _ := domain.NewMoney(row.SubtotalIdr)
 	return domain.OrderItem{
 		TicketTypeID: domain.TicketTypeID(row.TicketTypeID),
+		SeatID:       row.SeatID,
 		Quantity:     int(row.Quantity),
 		UnitPrice:    unitPrice,
 		Subtotal:     subtotal,

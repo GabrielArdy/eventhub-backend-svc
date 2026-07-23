@@ -80,10 +80,13 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
       event-service:
         condition: service_started
     environment:
       DATABASE_URL: "postgres://eventhub:eventhub@postgres:5432/eventhub_ticketing?sslmode=disable"
+      REDIS_URL: "redis://redis:6379/0"
       NATS_URL: "nats://nats:4222"
       EVENT_SERVICE_ADDR: "event-service:9002"
       GRPC_PORT: ":9003"

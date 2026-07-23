@@ -14,7 +14,13 @@ import (
 // in a single transaction. FindByID returns the shared
 // pkg/errors.ErrNotFound sentinel when no row matches.
 type OrderRepository interface {
-	Save(ctx context.Context, o *domain.Order) error
+	// Insert persists a brand-new Order — o.ID must already be set by the
+	// caller (CreateOrderUseCase pre-generates it so SEAT_MAP orders can
+	// lock seats under the order's own ID before the row exists;
+	// 13-seat-reservation-module.md §5.2 locks reference orderId).
+	Insert(ctx context.Context, o *domain.Order) error
+	// Update persists a status transition on an existing Order (e.g. Expire).
+	Update(ctx context.Context, o *domain.Order) error
 	FindByID(ctx context.Context, id domain.OrderID) (*domain.Order, error)
 	// FindExpirable returns every PENDING_PAYMENT order whose ExpiresAt
 	// has passed, for the background expiry sweep.
@@ -23,4 +29,32 @@ type OrderRepository interface {
 	// PENDING_PAYMENT/PAID orders for a given ticket type — the FR-TKT-003
 	// per-user quota check.
 	SumActiveQuantity(ctx context.Context, userID string, ticketTypeID domain.TicketTypeID) (int, error)
+}
+
+// SeatSeed is the minimal shape needed to materialize a Seat row from
+// event-service's layout JSON.
+type SeatSeed struct {
+	RowLabel   string
+	SeatNumber string
+}
+
+// SeatRepository owns Seat rows in ticketing-service's own DB — Seat is a
+// separate aggregate from Order specifically so
+// `SELECT ... FOR UPDATE SKIP LOCKED` has a durable row to contend over
+// (05-domain-driven-design.md §3.3).
+type SeatRepository interface {
+	FindByEventID(ctx context.Context, eventID string) ([]*domain.Seat, error)
+	FindByIDs(ctx context.Context, ids []domain.SeatID) ([]*domain.Seat, error)
+	// EnsureMaterialized upserts seat rows parsed from event-service's
+	// layout JSON on first access — idempotent (ON CONFLICT DO NOTHING),
+	// since the event's layout is authored once in event-service and this
+	// service only needs its own durable rows to lock against.
+	EnsureMaterialized(ctx context.Context, eventID string, seeds []SeatSeed) error
+	// TryLockSeat is the durable half of the dual-write sequence in
+	// 13-seat-reservation-module.md §5.2: SELECT ... FOR UPDATE SKIP
+	// LOCKED, then a guarded UPDATE. Returns false (not an error) if the
+	// seat doesn't exist or isn't AVAILABLE.
+	TryLockSeat(ctx context.Context, seatID domain.SeatID, orderID string, until time.Time) (bool, error)
+	ReleaseSeat(ctx context.Context, seatID domain.SeatID) error
+	MarkSeatSold(ctx context.Context, seatID domain.SeatID) error
 }

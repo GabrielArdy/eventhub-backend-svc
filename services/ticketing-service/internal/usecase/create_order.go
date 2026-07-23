@@ -3,25 +3,33 @@ package usecase
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	apperrors "github.com/eventhub-id/eventhub-backend/pkg/errors"
 	"github.com/eventhub-id/eventhub-backend/services/ticketing-service/internal/domain"
 	"github.com/eventhub-id/eventhub-backend/services/ticketing-service/internal/port"
 )
 
 type CreateOrderUseCase struct {
-	orders port.OrderRepository
-	events port.EventServiceClient
-	pub    port.EventPublisher
-	clock  port.Clock
+	orders     port.OrderRepository
+	events     port.EventServiceClient
+	seats      port.SeatRepository
+	seatLocker *SeatLocker
+	pub        port.EventPublisher
+	clock      port.Clock
 }
 
-func NewCreateOrderUseCase(orders port.OrderRepository, events port.EventServiceClient, pub port.EventPublisher, clock port.Clock) *CreateOrderUseCase {
-	return &CreateOrderUseCase{orders: orders, events: events, pub: pub, clock: clock}
+func NewCreateOrderUseCase(orders port.OrderRepository, events port.EventServiceClient, seats port.SeatRepository, seatLocker *SeatLocker, pub port.EventPublisher, clock port.Clock) *CreateOrderUseCase {
+	return &CreateOrderUseCase{orders: orders, events: events, seats: seats, seatLocker: seatLocker, pub: pub, clock: clock}
 }
 
 type CreateOrderItemInput struct {
 	TicketTypeID string
 	Quantity     int
+	// SeatIDs is required (len must equal Quantity) when the event's
+	// layout is SEAT_MAP; ignored for ZONE events
+	// (13-seat-reservation-module.md §4.1).
+	SeatIDs []string
 }
 
 type CreateOrderInput struct {
@@ -32,11 +40,11 @@ type CreateOrderInput struct {
 
 // Execute implements FR-TKT-002/003/005/006: validate the event is on
 // sale, each ticket type's sale window, and the caller's per-ticket-type
-// quota, then atomically reserve inventory in event-service before
-// persisting the order (BR-TKT-001/002). Any reservation that fails after
-// earlier items already succeeded is compensated by releasing them —
-// partial locks are never left standing, per
-// 13-seat-reservation-module.md §9's "no partial lock" acceptance criterion.
+// quota, then atomically reserve inventory before persisting the order
+// (BR-TKT-001/002) — ZONE events via event-service's quota RPCs, SEAT_MAP
+// events via SeatLocker's dual Redis+PostgreSQL lock, one OrderItem per
+// seat. Any reservation that fails after earlier items already succeeded
+// is compensated by releasing them — partial locks are never left standing.
 func (uc *CreateOrderUseCase) Execute(ctx context.Context, in CreateOrderInput) (*domain.Order, error) {
 	if len(in.Items) == 0 {
 		return nil, &apperrors.ValidationError{Field: "items", Message: "must contain at least one item"}
@@ -54,6 +62,7 @@ func (uc *CreateOrderUseCase) Execute(ctx context.Context, in CreateOrderInput) 
 	if eventInfo.Status != "PUBLISHED" {
 		return nil, apperrors.ErrEventNotOnSale
 	}
+	isSeatMap := eventInfo.LayoutType == "SEAT_MAP"
 
 	now := uc.clock.Now()
 	orderItems := make([]domain.OrderItem, 0, len(in.Items))
@@ -64,6 +73,9 @@ func (uc *CreateOrderUseCase) Execute(ctx context.Context, in CreateOrderInput) 
 		}
 		if !ttInfo.Active || now.Before(ttInfo.SaleStartAt) || now.After(ttInfo.SaleEndAt) {
 			return nil, apperrors.ErrTicketTypeOffSale
+		}
+		if isSeatMap && len(item.SeatIDs) != item.Quantity {
+			return nil, &apperrors.ValidationError{Field: "seat_ids", Message: "must be provided, one per ticket, for SEAT_MAP events"}
 		}
 
 		activeQty, err := uc.orders.SumActiveQuantity(ctx, in.UserID, domain.TicketTypeID(item.TicketTypeID))
@@ -78,35 +90,65 @@ func (uc *CreateOrderUseCase) Execute(ctx context.Context, in CreateOrderInput) 
 		if err != nil {
 			return nil, err
 		}
-		orderItems = append(orderItems, domain.OrderItem{
-			TicketTypeID: domain.TicketTypeID(item.TicketTypeID),
-			Quantity:     item.Quantity,
-			UnitPrice:    unitPrice,
-			Subtotal:     unitPrice.MultiplyInt(item.Quantity),
-		})
+
+		if isSeatMap {
+			for _, sid := range item.SeatIDs {
+				seatID := sid
+				orderItems = append(orderItems, domain.OrderItem{
+					TicketTypeID: domain.TicketTypeID(item.TicketTypeID),
+					SeatID:       &seatID,
+					Quantity:     1,
+					UnitPrice:    unitPrice,
+					Subtotal:     unitPrice,
+				})
+			}
+		} else {
+			orderItems = append(orderItems, domain.OrderItem{
+				TicketTypeID: domain.TicketTypeID(item.TicketTypeID),
+				Quantity:     item.Quantity,
+				UnitPrice:    unitPrice,
+				Subtotal:     unitPrice.MultiplyInt(item.Quantity),
+			})
+		}
 	}
 
-	reserved := make([]CreateOrderItemInput, 0, len(in.Items))
-	for _, item := range in.Items {
-		ok, err := uc.events.ReserveQuota(ctx, item.TicketTypeID, item.Quantity)
-		if err != nil {
-			releaseAll(ctx, uc.events, reserved)
+	// orderID is pre-generated (rather than DB-assigned on insert) because
+	// SEAT_MAP locks must reference the order they belong to before the
+	// order row exists (13-seat-reservation-module.md §5.2).
+	orderID := domain.OrderID(uuid.New().String())
+
+	if isSeatMap {
+		if err := ensureSeatsMaterialized(ctx, uc.seats, in.EventID, eventInfo.LayoutData); err != nil {
 			return nil, err
 		}
-		if !ok {
-			releaseAll(ctx, uc.events, reserved)
-			return nil, apperrors.ErrQuotaExceeded
+		seatIDs := seatIDsOf(orderItems)
+		if err := uc.seatLocker.LockSeats(ctx, string(orderID), seatIDs); err != nil {
+			return nil, err
 		}
-		reserved = append(reserved, item)
+	} else {
+		reserved := make([]CreateOrderItemInput, 0, len(in.Items))
+		for _, item := range in.Items {
+			ok, err := uc.events.ReserveQuota(ctx, item.TicketTypeID, item.Quantity)
+			if err != nil {
+				releaseZoneQuota(ctx, uc.events, reserved)
+				return nil, err
+			}
+			if !ok {
+				releaseZoneQuota(ctx, uc.events, reserved)
+				return nil, apperrors.ErrQuotaExceeded
+			}
+			reserved = append(reserved, item)
+		}
 	}
 
 	order, err := domain.NewOrder(in.UserID, in.EventID, orderItems, now)
 	if err != nil {
-		releaseAll(ctx, uc.events, reserved)
+		uc.releaseInventory(ctx, isSeatMap, in.Items)
 		return nil, err
 	}
-	if err := uc.orders.Save(ctx, order); err != nil {
-		releaseAll(ctx, uc.events, reserved)
+	order.ID = orderID
+	if err := uc.orders.Insert(ctx, order); err != nil {
+		uc.releaseInventory(ctx, isSeatMap, in.Items)
 		return nil, err
 	}
 
@@ -119,11 +161,35 @@ func (uc *CreateOrderUseCase) Execute(ctx context.Context, in CreateOrderInput) 
 	return order, nil
 }
 
-// releaseAll compensates every reservation already granted in this attempt
-// — best-effort; a failure here is caught by the periodic reconciliation
-// concern noted in 13-seat-reservation-module.md §10, out of this pass's
-// scope.
-func releaseAll(ctx context.Context, events port.EventServiceClient, reserved []CreateOrderItemInput) {
+func (uc *CreateOrderUseCase) releaseInventory(ctx context.Context, isSeatMap bool, items []CreateOrderItemInput) {
+	if isSeatMap {
+		seatIDs := make([]domain.SeatID, 0)
+		for _, item := range items {
+			for _, sid := range item.SeatIDs {
+				seatIDs = append(seatIDs, domain.SeatID(sid))
+			}
+		}
+		uc.seatLocker.ReleaseSeats(ctx, seatIDs)
+		return
+	}
+	releaseZoneQuota(ctx, uc.events, items)
+}
+
+func seatIDsOf(items []domain.OrderItem) []domain.SeatID {
+	ids := make([]domain.SeatID, 0, len(items))
+	for _, item := range items {
+		if item.SeatID != nil {
+			ids = append(ids, domain.SeatID(*item.SeatID))
+		}
+	}
+	return ids
+}
+
+// releaseZoneQuota compensates every ZONE quota reservation already
+// granted in this attempt — best-effort; a failure here is caught by the
+// periodic reconciliation concern noted in
+// 13-seat-reservation-module.md §10, out of this pass's scope.
+func releaseZoneQuota(ctx context.Context, events port.EventServiceClient, reserved []CreateOrderItemInput) {
 	for _, item := range reserved {
 		_ = events.ReleaseQuota(ctx, item.TicketTypeID, item.Quantity)
 	}
