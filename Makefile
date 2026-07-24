@@ -1,10 +1,15 @@
-.PHONY: dev-up gen build test lint migrate migrate-all-up migrate-all-down install-tools gen-module build-module
+.PHONY: dev-up gen build test lint migrate migrate-all-up migrate-all-down seed seed-all install-tools gen-module build-module
 
 # Every service that has its own migrations directory
 # (06-monorepo-structure.md §3.7) — order matters for migrate-all-down:
 # reversed from migrate-all-up so a service isn't torn down before
 # whatever depends on it.
 SERVICES := auth-service event-service ticketing-service payment-service attendance-service reporting-service notification-service
+
+# Services with dev seed data (scripts/seed.sh). Deliberately a subset of
+# SERVICES: no order/payment data is ever seeded, so ticketing-service and
+# payment-service have nothing here.
+SEED_SERVICES := auth-service event-service
 
 dev-up:
 	./scripts/dev-up.sh
@@ -39,6 +44,15 @@ migrate-all-down:
 	@for svc in $(shell echo $(SERVICES) | tr ' ' '\n' | tac | tr '\n' ' '); do \
 		echo "==> $$svc down"; \
 		./scripts/migrate.sh $$svc down || exit 1; \
+	done
+
+seed:
+	./scripts/seed.sh $(SERVICE)
+
+seed-all:
+	@for svc in $(SEED_SERVICES); do \
+		echo "==> $$svc seed"; \
+		./scripts/seed.sh $$svc || exit 1; \
 	done
 
 # Pinned to the versions in 21-onboarding-guide.md so a container build
