@@ -18,6 +18,7 @@ import (
 	"syscall"
 
 	"github.com/labstack/echo/v4"
+	"github.com/labstack/echo/v4/middleware"
 
 	"github.com/eventhub-id/eventhub-backend/pkg/config"
 	"github.com/eventhub-id/eventhub-backend/pkg/logger"
@@ -50,6 +51,9 @@ type Config struct {
 	// contract anyway (not internal-only), but left as a real toggle for
 	// deployments that want it off.
 	EnableAPIDocs bool `env:"ENABLE_API_DOCS" envDefault:"true"`
+	// AllowedOrigins is the CORS allow-list for the public REST/WebSocket
+	// surface — comma-separated, defaults to "*" for local dev.
+	AllowedOrigins []string `env:"CORS_ALLOWED_ORIGINS" envSeparator:"," envDefault:"*"`
 }
 
 // serverHandler composes every per-resource handler into the single
@@ -146,6 +150,11 @@ func main() {
 	e := echo.New()
 	e.HideBanner = true
 	e.HTTPErrorHandler = envelopeErrorHandler
+	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
+		AllowOrigins: cfg.AllowedOrigins,
+		AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},
+		AllowHeaders: []string{echo.HeaderAuthorization, echo.HeaderContentType},
+	}))
 
 	e.GET("/health", func(c echo.Context) error {
 		return c.JSON(http.StatusOK, map[string]any{
