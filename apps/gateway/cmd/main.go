@@ -52,8 +52,10 @@ type Config struct {
 	// deployments that want it off.
 	EnableAPIDocs bool `env:"ENABLE_API_DOCS" envDefault:"true"`
 	// AllowedOrigins is the CORS allow-list for the public REST/WebSocket
-	// surface — comma-separated, defaults to "*" for local dev.
-	AllowedOrigins []string `env:"CORS_ALLOWED_ORIGINS" envSeparator:"," envDefault:"*"`
+	// surface — comma-separated. Must be explicit origins (no "*"): requests
+	// carry credentials (cookies/Authorization), and browsers reject a
+	// wildcard Allow-Origin when Allow-Credentials is true.
+	AllowedOrigins []string `env:"CORS_ALLOWED_ORIGINS" envSeparator:"," envDefault:"http://localhost:3000"`
 }
 
 // serverHandler composes every per-resource handler into the single
@@ -151,9 +153,10 @@ func main() {
 	e.HideBanner = true
 	e.HTTPErrorHandler = envelopeErrorHandler
 	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
-		AllowOrigins: cfg.AllowedOrigins,
-		AllowMethods: []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},
-		AllowHeaders: []string{echo.HeaderAuthorization, echo.HeaderContentType},
+		AllowOrigins:     cfg.AllowedOrigins,
+		AllowMethods:     []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},
+		AllowHeaders:     []string{echo.HeaderAuthorization, echo.HeaderContentType},
+		AllowCredentials: true,
 	}))
 
 	e.GET("/health", func(c echo.Context) error {
