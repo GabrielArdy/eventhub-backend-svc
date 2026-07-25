@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"time"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	authv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/auth/v1"
 
 	generated "github.com/eventhub-id/eventhub-backend/apps/gateway/generated/openapi"
@@ -22,6 +24,10 @@ func meBody(resp *authv1.GetMeResponse) generated.MeResponse {
 	body.Success = true
 	body.Data.UserId = &resp.UserId
 	body.Data.FullName = &resp.FullName
+	body.Data.FirstName = &resp.FirstName
+	body.Data.MiddleName = &resp.MiddleName
+	body.Data.LastName = &resp.LastName
+	body.Data.NameConfirmed = &resp.NameConfirmed
 	body.Data.Email = &resp.Email
 	body.Data.Role = &resp.Role
 	body.Data.AvatarUrl = &resp.AvatarUrl
@@ -29,6 +35,10 @@ func meBody(resp *authv1.GetMeResponse) generated.MeResponse {
 	if resp.CreatedAt != nil {
 		t := resp.CreatedAt.AsTime()
 		body.Data.CreatedAt = &t
+	}
+	if resp.DateOfBirth != nil {
+		d := openapi_types.Date{Time: resp.DateOfBirth.AsTime()}
+		body.Data.DateOfBirth = &d
 	}
 	return body
 }

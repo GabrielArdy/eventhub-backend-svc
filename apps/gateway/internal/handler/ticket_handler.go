@@ -84,5 +84,11 @@ func toTicketObject(t *ticketingv1.TicketResponse) generated.TicketObject {
 	if t.GetCheckinBy() != "" {
 		obj.CheckinBy = strPtr(t.GetCheckinBy())
 	}
+	if t.GetSeatCode() != "" {
+		obj.SeatCode = strPtr(t.GetSeatCode())
+	}
+	if t.GetSequentialCode() != "" {
+		obj.SequentialCode = strPtr(t.GetSequentialCode())
+	}
 	return obj
 }

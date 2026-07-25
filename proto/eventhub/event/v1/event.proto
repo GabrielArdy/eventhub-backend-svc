@@ -72,6 +72,18 @@ service EventService {
   // intentionally not org-scoped — a public browse/search over every
   // PUBLISHED event (FR-TKT-001), not exposed with an org_id filter.
   rpc ListPublishedEvents(ListPublishedEventsRequest) returns (ListEventsResponse);
+
+  // Geocode/ReverseGeocode proxy a Nominatim-shaped geocoding provider
+  // (01-backend-enhance.md Item 3c) — the frontend never calls a geocoding
+  // provider directly, only this backend endpoint.
+  rpc Geocode(GeocodeRequest) returns (GeocodeResponse);
+  rpc ReverseGeocode(ReverseGeocodeRequest) returns (ReverseGeocodeResponse);
+
+  // FinalizeLayout locks the current seatmap/zone-map canvas and flips it
+  // to FINALIZED (01-backend-enhance.md Item 3d) — required before
+  // PublishEvent. Publishes EventLayoutFinalized (one message per
+  // SEAT-mode seat) so ticketing-service can materialize seat rows.
+  rpc FinalizeLayout(FinalizeLayoutRequest) returns (FinalizeLayoutResponse);
 }
 
 message CreateEventRequest {
@@ -85,6 +97,12 @@ message CreateEventRequest {
   string venue_address = 8;
   string venue_online_url = 9;
   int32 max_capacity = 10;
+  bool age_restricted = 11;
+  int32 minimum_age = 12;
+  string poster_image_url = 13;
+  string poster_thumb_url = 14;
+  double venue_latitude = 15;
+  double venue_longitude = 16;
 }
 
 message CreateEventResponse {
@@ -106,11 +124,18 @@ message TicketType {
   google.protobuf.Timestamp sale_end_at = 7;
   int32 max_per_user = 8;
   bool active = 9;
+  // code is ticketing-service's ZONE sequential_code prefix
+  // (01-backend-enhance.md Item 2a) — organizer-set or auto-derived from name.
+  string code = 10;
 }
 
 message EventLayout {
   string type = 1; // ZONE | SEAT_MAP
   bytes data = 2;  // structured zone/seat JSON, opaque beyond type
+  // status is DRAFT | FINALIZED (01-backend-enhance.md Item 3d) — FINALIZED
+  // is required before the event can be published, and triggers
+  // ticketing-service's seat materialization via EventLayoutFinalized.
+  string status = 3;
 }
 
 message Event {
@@ -134,6 +159,18 @@ message Event {
   // + gateway fee on this event's payments. Defaults to BUYER, preserving
   // the behavior every event had before this field existed.
   string fee_bearer = 17;
+  // age_restricted/minimum_age implement Item 3a — enforced at
+  // order-creation time by ticketing-service via GetPublicEvent.
+  bool age_restricted = 18;
+  int32 minimum_age = 19;
+  // poster_image_url/poster_thumb_url implement Item 3b — plain URLs
+  // already uploaded via media-service, never handled directly here.
+  string poster_image_url = 20;
+  string poster_thumb_url = 21;
+  // venue_latitude/venue_longitude implement Item 3c — required for
+  // OFFLINE venues at publish time.
+  double venue_latitude = 22;
+  double venue_longitude = 23;
 }
 
 message GetEventResponse {
@@ -162,6 +199,12 @@ message UpdateEventRequest {
   string venue_address = 9;
   string venue_online_url = 10;
   int32 max_capacity = 11;
+  bool age_restricted = 12;
+  int32 minimum_age = 13;
+  string poster_image_url = 14;
+  string poster_thumb_url = 15;
+  double venue_latitude = 16;
+  double venue_longitude = 17;
 }
 
 message UpdateEventResponse {
@@ -188,6 +231,9 @@ message AddTicketTypeRequest {
   google.protobuf.Timestamp sale_start_at = 6;
   google.protobuf.Timestamp sale_end_at = 7;
   int32 max_per_user = 8;
+  // code is optional — defaults to a deterministic slug of name if empty
+  // (01-backend-enhance.md Item 2a cross-reference).
+  string code = 9;
 }
 
 message AddTicketTypeResponse {
@@ -205,6 +251,7 @@ message UpdateTicketTypeRequest {
   google.protobuf.Timestamp sale_end_at = 8;
   int32 max_per_user = 9;
   bool active = 10;
+  string code = 11; // empty leaves the existing code unchanged
 }
 
 message UpdateTicketTypeResponse {
@@ -267,4 +314,38 @@ message ListPublishedEventsRequest {
   google.protobuf.Timestamp from = 2;   // optional, start_at >= from
   google.protobuf.Timestamp to = 3;     // optional, start_at <= to
   eventhub.common.v1.PageRequest page = 4;
+}
+
+message GeocodeRequest {
+  string query = 1;
+}
+
+message GeocodeResultProto {
+  string display_name = 1;
+  double latitude = 2;
+  double longitude = 3;
+}
+
+message GeocodeResponse {
+  repeated GeocodeResultProto results = 1;
+}
+
+message ReverseGeocodeRequest {
+  double latitude = 1;
+  double longitude = 2;
+}
+
+message ReverseGeocodeResponse {
+  string display_name = 1;
+  double latitude = 2;
+  double longitude = 3;
+}
+
+message FinalizeLayoutRequest {
+  string event_id = 1;
+  string org_id = 2;
+}
+
+message FinalizeLayoutResponse {
+  string status = 1; // DRAFT | FINALIZED
 }

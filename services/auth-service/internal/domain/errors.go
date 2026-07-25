@@ -8,9 +8,9 @@ package domain
 import "errors"
 
 var (
-	ErrAccountLocked      = errors.New("account is locked")
-	ErrAccountNotVerified = errors.New("account email is not verified")
-	ErrAlreadyVerified    = errors.New("account already verified")
-	ErrInvalidRole        = errors.New("invalid role for registration")
+	ErrAccountLocked         = errors.New("account is locked")
+	ErrAccountNotVerified    = errors.New("account email is not verified")
+	ErrAlreadyVerified       = errors.New("account already verified")
+	ErrInvalidRole           = errors.New("invalid role for registration")
 	ErrApplicationNotPending = errors.New("application is not in a pending state")
 )

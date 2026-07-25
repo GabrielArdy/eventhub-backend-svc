@@ -49,6 +49,14 @@ func TestPublishValidationPolicy_FR_ORG_005(t *testing.T) {
 	}
 
 	within := newTestEvent(t, 5000, []int{5200}, []bool{true}) // 4% over, within buffer
+	lat, lng := -6.2, 106.8
+	within.SetVenueCoordinates(&lat, &lng, time.Now())
+	if err := within.SetLayout(domain.EventLayout{Type: domain.LayoutZone, Data: []byte("{}")}, time.Now()); err != nil {
+		t.Fatalf("unexpected SetLayout error: %v", err)
+	}
+	if err := within.FinalizeLayout(time.Now()); err != nil {
+		t.Fatalf("unexpected FinalizeLayout error: %v", err)
+	}
 	if err := (domain.PublishValidationPolicy{}).Check(within); err != nil {
 		t.Fatalf("expected publish to be allowed within the buffer, got %v", err)
 	}

@@ -28,6 +28,7 @@ import (
 	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/docs"
 	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/grpcclient"
 	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/handler"
+	"github.com/eventhub-id/eventhub-backend/apps/gateway/internal/mediaclient"
 	appmiddleware "github.com/eventhub-id/eventhub-backend/apps/gateway/internal/middleware"
 	gatewayws "github.com/eventhub-id/eventhub-backend/apps/gateway/internal/websocket"
 )
@@ -41,7 +42,10 @@ type Config struct {
 	AttendanceServiceAddr   string `env:"ATTENDANCE_SERVICE_ADDR" envRequired:"true"`
 	ReportingServiceAddr    string `env:"REPORTING_SERVICE_ADDR" envRequired:"true"`
 	NotificationServiceAddr string `env:"NOTIFICATION_SERVICE_ADDR" envRequired:"true"`
-	JWTPublicKeyPEM         string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
+	// MediaServiceURL is a plain HTTP base URL, not a gRPC address —
+	// media-service has no gRPC surface at all (03-file-upload-service.md).
+	MediaServiceURL string `env:"MEDIA_SERVICE_URL" envRequired:"true"`
+	JWTPublicKeyPEM string `env:"JWT_PUBLIC_KEY_PEM" envRequired:"true"`
 	// NATSURL feeds the WebSocket hub only (internal/websocket) — the
 	// gateway has no domain logic of its own that needs NATS, purely
 	// fan-out to connected clients (FR-ORG-011, FR-SEAT-001/003, FR-ATT-004).
@@ -71,6 +75,7 @@ type serverHandler struct {
 	*handler.AttendanceHandler
 	*handler.ReportingHandler
 	*handler.NotificationHandler
+	*handler.MediaHandler
 }
 
 var _ generated.StrictServerInterface = (*serverHandler)(nil)
@@ -135,6 +140,8 @@ func main() {
 	}
 	defer notificationClient.Close()
 
+	mediaClient := mediaclient.New(cfg.MediaServiceURL)
+
 	si := &serverHandler{
 		AuthHandler:         handler.NewAuthHandler(authClient),
 		EventHandler:        handler.NewEventHandler(eventClient),
@@ -144,6 +151,7 @@ func main() {
 		AttendanceHandler:   handler.NewAttendanceHandler(attendanceClient),
 		ReportingHandler:    handler.NewReportingHandler(reportingClient),
 		NotificationHandler: handler.NewNotificationHandler(notificationClient),
+		MediaHandler:        handler.NewMediaHandler(mediaClient),
 	}
 	strictHandler := generated.NewStrictHandler(si, []generated.StrictMiddlewareFunc{
 		appmiddleware.JWTAuthForOperations(publicKey),

@@ -29,8 +29,15 @@ type Ticket struct {
 	QRToken      string
 	CheckinAt    *time.Time
 	CheckinBy    *string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// SeatCode/SequentialCode are the human-readable seat/section code
+	// (01-backend-enhance.md Item 2a) — snapshotted onto the ticket at
+	// issuance, never a live join against seats/event-service. SeatCode is
+	// set for SEAT_MAP tickets (copied from the locked Seat), SequentialCode
+	// for ZONE tickets ({ticket_type.code}-{sequence:05d}).
+	SeatCode       *string
+	SequentialCode *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 func NewTicket(id TicketID, orderID, userID string, ticketTypeID TicketTypeID, seatID *string, qrToken string, now time.Time) *Ticket {

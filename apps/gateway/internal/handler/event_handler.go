@@ -43,6 +43,12 @@ func (h *EventHandler) CreateEvent(ctx context.Context, request generated.Create
 		VenueAddress:   derefStr(body.VenueAddress),
 		VenueOnlineUrl: derefStr(body.VenueOnlineUrl),
 		MaxCapacity:    int32(body.MaxCapacity),
+		AgeRestricted:  derefBool(body.AgeRestricted),
+		MinimumAge:     int32(derefInt(body.MinimumAge)),
+		PosterImageUrl: derefStr(body.PosterImageUrl),
+		PosterThumbUrl: derefStr(body.PosterThumbUrl),
+		VenueLatitude:  derefFloat(body.VenueLatitude),
+		VenueLongitude: derefFloat(body.VenueLongitude),
 	})
 	if err != nil {
 		apiErr := mapGRPCError(err)
@@ -126,6 +132,12 @@ func (h *EventHandler) UpdateEvent(ctx context.Context, request generated.Update
 		VenueAddress:   derefStr(body.VenueAddress),
 		VenueOnlineUrl: derefStr(body.VenueOnlineUrl),
 		MaxCapacity:    int32(body.MaxCapacity),
+		AgeRestricted:  derefBool(body.AgeRestricted),
+		MinimumAge:     int32(derefInt(body.MinimumAge)),
+		PosterImageUrl: derefStr(body.PosterImageUrl),
+		PosterThumbUrl: derefStr(body.PosterThumbUrl),
+		VenueLatitude:  derefFloat(body.VenueLatitude),
+		VenueLongitude: derefFloat(body.VenueLongitude),
 	})
 	if err != nil {
 		apiErr := mapGRPCError(err)
@@ -230,6 +242,7 @@ func (h *EventHandler) AddTicketType(ctx context.Context, request generated.AddT
 		SaleStartAt: timestampFromTime(body.SaleStartAt),
 		SaleEndAt:   timestampFromTime(body.SaleEndAt),
 		MaxPerUser:  int32(body.MaxPerUser),
+		Code:        derefStr(body.Code),
 	})
 	if err != nil {
 		apiErr := mapGRPCError(err)
@@ -318,6 +331,62 @@ func (h *EventHandler) ListPublishedEvents(ctx context.Context, request generate
 	return out, nil
 }
 
+func (h *EventHandler) FinalizeEventLayout(ctx context.Context, request generated.FinalizeEventLayoutRequestObject) (generated.FinalizeEventLayoutResponseObject, error) {
+	resp, err := h.events.FinalizeLayout(ctx, &eventv1.FinalizeLayoutRequest{EventId: request.Id, OrgId: orgIDFromCtx(ctx)})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		switch apiErr.HTTPStatus {
+		case http.StatusNotFound:
+			return generated.FinalizeEventLayout404JSONResponse(errorBody(apiErr)), nil
+		case http.StatusForbidden:
+			return generated.FinalizeEventLayout403JSONResponse(errorBody(apiErr)), nil
+		case http.StatusConflict:
+			return generated.FinalizeEventLayout409JSONResponse(errorBody(apiErr)), nil
+		default:
+			return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+		}
+	}
+	out := generated.FinalizeEventLayout200JSONResponse{Success: true}
+	status := generated.FinalizeLayoutResponseDataStatus(resp.Status)
+	out.Data.Status = &status
+	return out, nil
+}
+
+func (h *EventHandler) GeocodeSearch(ctx context.Context, request generated.GeocodeSearchRequestObject) (generated.GeocodeSearchResponseObject, error) {
+	resp, err := h.events.Geocode(ctx, &eventv1.GeocodeRequest{Query: request.Params.Query})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.GeocodeSearch200JSONResponse{Success: true}
+	results := make([]generated.GeocodeResultObject, 0, len(resp.Results))
+	for _, r := range resp.Results {
+		results = append(results, generated.GeocodeResultObject{
+			DisplayName: strPtr(r.DisplayName),
+			Latitude:    float64Ptr(r.Latitude),
+			Longitude:   float64Ptr(r.Longitude),
+		})
+	}
+	out.Data.Results = &results
+	return out, nil
+}
+
+func (h *EventHandler) GeocodeReverse(ctx context.Context, request generated.GeocodeReverseRequestObject) (generated.GeocodeReverseResponseObject, error) {
+	resp, err := h.events.ReverseGeocode(ctx, &eventv1.ReverseGeocodeRequest{Latitude: request.Params.Lat, Longitude: request.Params.Lng})
+	if err != nil {
+		apiErr := mapGRPCError(err)
+		if apiErr.HTTPStatus == http.StatusNotFound {
+			return generated.GeocodeReverse404JSONResponse(errorBody(apiErr)), nil
+		}
+		return nil, echo.NewHTTPError(apiErr.HTTPStatus, errorBody(apiErr))
+	}
+	out := generated.GeocodeReverse200JSONResponse{Success: true}
+	out.Data.DisplayName = strPtr(resp.DisplayName)
+	out.Data.Latitude = float64Ptr(resp.Latitude)
+	out.Data.Longitude = float64Ptr(resp.Longitude)
+	return out, nil
+}
+
 func (h *EventHandler) UpdateTicketType(ctx context.Context, request generated.UpdateTicketTypeRequestObject) (generated.UpdateTicketTypeResponseObject, error) {
 	body := request.Body
 	_, err := h.events.UpdateTicketType(ctx, &eventv1.UpdateTicketTypeRequest{
@@ -331,6 +400,7 @@ func (h *EventHandler) UpdateTicketType(ctx context.Context, request generated.U
 		SaleEndAt:    timestampFromTime(body.SaleEndAt),
 		MaxPerUser:   int32(body.MaxPerUser),
 		Active:       body.Active,
+		Code:         derefStr(body.Code),
 	})
 	if err != nil {
 		apiErr := mapGRPCError(err)
@@ -386,6 +456,22 @@ func toEventObject(e *eventv1.Event) generated.EventObject {
 	if fb := generated.EventObjectFeeBearer(e.GetFeeBearer()); fb != "" {
 		obj.FeeBearer = &fb
 	}
+	obj.AgeRestricted = boolPtr(e.GetAgeRestricted())
+	if e.GetMinimumAge() != 0 {
+		obj.MinimumAge = intPtr(int(e.GetMinimumAge()))
+	}
+	if e.GetPosterImageUrl() != "" {
+		obj.PosterImageUrl = strPtr(e.GetPosterImageUrl())
+	}
+	if e.GetPosterThumbUrl() != "" {
+		obj.PosterThumbUrl = strPtr(e.GetPosterThumbUrl())
+	}
+	if e.GetVenueLatitude() != 0 {
+		obj.VenueLatitude = float64Ptr(e.GetVenueLatitude())
+	}
+	if e.GetVenueLongitude() != 0 {
+		obj.VenueLongitude = float64Ptr(e.GetVenueLongitude())
+	}
 	ticketTypes := make([]generated.TicketTypeObject, 0, len(e.GetTicketTypes()))
 	for _, tt := range e.GetTicketTypes() {
 		ticketTypes = append(ticketTypes, toTicketTypeObject(tt))
@@ -395,7 +481,8 @@ func toEventObject(e *eventv1.Event) generated.EventObject {
 		var data map[string]any
 		_ = json.Unmarshal(e.GetLayout().GetData(), &data)
 		layoutType := generated.EventLayoutObjectType(e.GetLayout().GetType())
-		obj.Layout = &generated.EventLayoutObject{Type: &layoutType, Data: &data}
+		layoutStatus := generated.EventLayoutObjectStatus(e.GetLayout().GetStatus())
+		obj.Layout = &generated.EventLayoutObject{Type: &layoutType, Data: &data, Status: &layoutStatus}
 	}
 	return obj
 }
@@ -406,6 +493,7 @@ func toTicketTypeObject(tt *eventv1.TicketType) generated.TicketTypeObject {
 	return generated.TicketTypeObject{
 		Id:          strPtr(tt.GetId()),
 		Name:        strPtr(tt.GetName()),
+		Code:        strPtr(tt.GetCode()),
 		PriceIdr:    int64Ptr(tt.GetPrice().GetAmountIdr()),
 		Quota:       intPtr(int(tt.GetQuota())),
 		QuotaSold:   intPtr(int(tt.GetQuotaSold())),
@@ -416,7 +504,29 @@ func toTicketTypeObject(tt *eventv1.TicketType) generated.TicketTypeObject {
 	}
 }
 
-func strPtr(s string) *string { return &s }
-func intPtr(i int) *int       { return &i }
-func int64Ptr(i int64) *int64 { return &i }
-func boolPtr(b bool) *bool    { return &b }
+func strPtr(s string) *string       { return &s }
+func intPtr(i int) *int             { return &i }
+func int64Ptr(i int64) *int64       { return &i }
+func boolPtr(b bool) *bool          { return &b }
+func float64Ptr(f float64) *float64 { return &f }
+
+func derefBool(b *bool) bool {
+	if b == nil {
+		return false
+	}
+	return *b
+}
+
+func derefInt(i *int) int {
+	if i == nil {
+		return 0
+	}
+	return *i
+}
+
+func derefFloat(f *float64) float64 {
+	if f == nil {
+		return 0
+	}
+	return *f
+}

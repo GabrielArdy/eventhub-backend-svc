@@ -112,6 +112,21 @@ func (r *SeatRepository) MarkSeatSold(ctx context.Context, seatID domain.SeatID)
 	return r.queries.MarkSeatSold(ctx, uuidToPg(string(seatID)))
 }
 
+// UpsertFromLayout is the async EventLayoutFinalized consumer's write path
+// (01-backend-enhance.md Item 3d) — keyed by the canvas-authored seat UUID,
+// inserted with empty row_label/seat_number since canvas seats don't use
+// that legacy identity scheme (see migrations/0005's partial unique index).
+func (r *SeatRepository) UpsertFromLayout(ctx context.Context, id domain.SeatID, eventID, seatCode, ticketTypeID string, x, y float64) error {
+	return r.queries.UpsertSeatFromLayout(ctx, sqlc.UpsertSeatFromLayoutParams{
+		ID:           uuidToPg(string(id)),
+		EventID:      eventID,
+		SeatCode:     &seatCode,
+		TicketTypeID: &ticketTypeID,
+		X:            &x,
+		Y:            &y,
+	})
+}
+
 func toDomainSeat(row sqlc.Seat) *domain.Seat {
 	return &domain.Seat{
 		ID:              domain.SeatID(pgToUUID(row.ID)),
@@ -121,6 +136,10 @@ func toDomainSeat(row sqlc.Seat) *domain.Seat {
 		Status:          domain.SeatStatus(row.Status),
 		LockedByOrderID: row.LockedByOrderID,
 		LockedUntil:     fromPgTimestamptzPtr(row.LockedUntil),
+		SeatCode:        row.SeatCode,
+		TicketTypeID:    row.TicketTypeID,
+		X:               row.X,
+		Y:               row.Y,
 		CreatedAt:       fromPgTimestamptz(row.CreatedAt),
 		UpdatedAt:       fromPgTimestamptz(row.UpdatedAt),
 	}

@@ -42,15 +42,17 @@ func (r *TicketRepository) InsertBatch(ctx context.Context, tickets []*domain.Ti
 			seatID = uuidToPg(*t.SeatID)
 		}
 		if err := q.InsertTicket(ctx, sqlc.InsertTicketParams{
-			ID:           uuidToPg(string(t.ID)),
-			OrderID:      uuidToPg(t.OrderID),
-			UserID:       t.UserID,
-			TicketTypeID: string(t.TicketTypeID),
-			SeatID:       seatID,
-			Status:       sqlc.TicketStatus(t.Status),
-			QrToken:      t.QRToken,
-			CreatedAt:    toPgTimestamptz(t.CreatedAt),
-			UpdatedAt:    toPgTimestamptz(t.UpdatedAt),
+			ID:             uuidToPg(string(t.ID)),
+			OrderID:        uuidToPg(t.OrderID),
+			UserID:         t.UserID,
+			TicketTypeID:   string(t.TicketTypeID),
+			SeatID:         seatID,
+			Status:         sqlc.TicketStatus(t.Status),
+			QrToken:        t.QRToken,
+			SeatCode:       t.SeatCode,
+			SequentialCode: t.SequentialCode,
+			CreatedAt:      toPgTimestamptz(t.CreatedAt),
+			UpdatedAt:      toPgTimestamptz(t.UpdatedAt),
 		}); err != nil {
 			return err
 		}
@@ -102,6 +104,15 @@ func (r *TicketRepository) MarkRefundedByOrderID(ctx context.Context, orderID st
 	})
 }
 
+// NextSequentialNumber implements Item 2a's per-ticket-type atomic
+// counter for ZONE tickets' sequential_code — matches this codebase's
+// existing "atomic SQL, not app-layer counting" precedent
+// (ReserveTicketTypeQuota).
+func (r *TicketRepository) NextSequentialNumber(ctx context.Context, ticketTypeID string) (int, error) {
+	seq, err := r.queries.NextTicketTypeSequence(ctx, ticketTypeID)
+	return int(seq), err
+}
+
 func toDomainTicket(row sqlc.Ticket) *domain.Ticket {
 	var seatID *string
 	if row.SeatID.Valid {
@@ -109,17 +120,19 @@ func toDomainTicket(row sqlc.Ticket) *domain.Ticket {
 		seatID = &s
 	}
 	return &domain.Ticket{
-		ID:           domain.TicketID(pgToUUID(row.ID)),
-		OrderID:      pgToUUID(row.OrderID),
-		UserID:       row.UserID,
-		TicketTypeID: domain.TicketTypeID(row.TicketTypeID),
-		SeatID:       seatID,
-		Status:       domain.TicketStatus(row.Status),
-		QRToken:      row.QrToken,
-		CheckinAt:    fromPgTimestamptzPtr(row.CheckinAt),
-		CheckinBy:    row.CheckinBy,
-		CreatedAt:    fromPgTimestamptz(row.CreatedAt),
-		UpdatedAt:    fromPgTimestamptz(row.UpdatedAt),
+		ID:             domain.TicketID(pgToUUID(row.ID)),
+		OrderID:        pgToUUID(row.OrderID),
+		UserID:         row.UserID,
+		TicketTypeID:   domain.TicketTypeID(row.TicketTypeID),
+		SeatID:         seatID,
+		Status:         domain.TicketStatus(row.Status),
+		QRToken:        row.QrToken,
+		CheckinAt:      fromPgTimestamptzPtr(row.CheckinAt),
+		CheckinBy:      row.CheckinBy,
+		SeatCode:       row.SeatCode,
+		SequentialCode: row.SequentialCode,
+		CreatedAt:      fromPgTimestamptz(row.CreatedAt),
+		UpdatedAt:      fromPgTimestamptz(row.UpdatedAt),
 	}
 }
 

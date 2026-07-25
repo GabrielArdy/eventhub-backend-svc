@@ -50,3 +50,32 @@ func fromPgTimestamptzPtr(t pgtype.Timestamptz) *time.Time {
 	tm := t.Time
 	return &tm
 }
+
+func nilIfEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func emptyIfNil(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func toPgDatePtr(t *time.Time) pgtype.Date {
+	if t == nil {
+		return pgtype.Date{}
+	}
+	return pgtype.Date{Time: *t, Valid: true}
+}
+
+func fromPgDatePtr(d pgtype.Date) *time.Time {
+	if !d.Valid {
+		return nil
+	}
+	tm := d.Time
+	return &tm
+}

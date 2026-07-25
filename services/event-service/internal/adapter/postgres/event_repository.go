@@ -73,10 +73,15 @@ func (r *EventRepository) Save(ctx context.Context, e *domain.Event) error {
 		if data == nil {
 			data = []byte("{}")
 		}
+		status := e.Layout.Status
+		if status == "" {
+			status = domain.LayoutStatusDraft
+		}
 		if err := q.UpsertEventLayout(ctx, sqlc.UpsertEventLayoutParams{
 			EventID: uuidToPg(string(e.ID)),
 			Type:    sqlc.LayoutType(e.Layout.Type),
 			Data:    data,
+			Status:  sqlc.LayoutStatus(status),
 		}); err != nil {
 			return err
 		}
@@ -105,7 +110,7 @@ func (r *EventRepository) FindByID(ctx context.Context, id domain.EventID) (*dom
 
 	layoutRow, err := r.queries.GetEventLayoutByEventID(ctx, uuidToPg(string(id)))
 	if err == nil {
-		layout := domain.EventLayout{Type: domain.LayoutType(layoutRow.Type), Data: layoutRow.Data}
+		layout := domain.EventLayout{Type: domain.LayoutType(layoutRow.Type), Data: layoutRow.Data, Status: domain.LayoutStatus(layoutRow.Status)}
 		event.Layout = &layout
 	} else if !errors.Is(err, pgx.ErrNoRows) {
 		return nil, err

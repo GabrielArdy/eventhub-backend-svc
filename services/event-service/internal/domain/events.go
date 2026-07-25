@@ -34,3 +34,18 @@ type TicketTypeCreated struct {
 }
 
 func (TicketTypeCreated) EventType() string { return "TicketTypeCreated" }
+
+// EventLayoutFinalized is published once per SEAT-mode seat when an
+// organizer finalizes a seatmap canvas (01-backend-enhance.md Item 3d) —
+// ticketing-service consumes it to materialize seat rows. ZONE-mode
+// sections produce zero events; they stay purely visual in event-service.
+type EventLayoutFinalized struct {
+	EventID      string
+	SeatID       string
+	SeatCode     string
+	TicketTypeID string
+	X            float64
+	Y            float64
+}
+
+func (EventLayoutFinalized) EventType() string { return "EventLayoutFinalized" }

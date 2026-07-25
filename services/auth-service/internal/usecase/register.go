@@ -28,10 +28,13 @@ func NewRegisterUseCase(
 }
 
 type RegisterInput struct {
-	FullName string
-	Email    string
-	Password string
-	Role     string // END_USER | ORGANIZER
+	FirstName   string
+	MiddleName  string
+	LastName    string
+	DateOfBirth *time.Time
+	Email       string
+	Password    string
+	Role        string // END_USER | ORGANIZER
 }
 
 type RegisterOutput struct {
@@ -49,6 +52,15 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, in RegisterInput) (*Regi
 	if err := domain.ValidatePasswordComplexity(in.Password); err != nil {
 		return nil, &apperrors.ValidationError{Field: "password", Message: "must be at least 8 characters with upper, lower, and a digit"}
 	}
+	if in.FirstName == "" || len(in.FirstName) > 100 {
+		return nil, &apperrors.ValidationError{Field: "first_name", Message: "must be 1-100 characters"}
+	}
+	if in.LastName == "" || len(in.LastName) > 100 {
+		return nil, &apperrors.ValidationError{Field: "last_name", Message: "must be 1-100 characters"}
+	}
+	if len(in.MiddleName) > 100 {
+		return nil, &apperrors.ValidationError{Field: "middle_name", Message: "must be at most 100 characters"}
+	}
 
 	existing, err := uc.users.FindByEmail(ctx, email)
 	if err != nil && !apperrors.Is(err, apperrors.ErrNotFound) {
@@ -64,7 +76,7 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, in RegisterInput) (*Regi
 	}
 
 	now := uc.clock.Now()
-	user, err := domain.NewUser(in.FullName, email, hash, domain.Role(in.Role), now)
+	user, err := domain.NewUser(in.FirstName, in.MiddleName, in.LastName, in.DateOfBirth, email, hash, domain.Role(in.Role), now)
 	if err != nil {
 		return nil, &apperrors.ValidationError{Field: "role", Message: "must be END_USER or ORGANIZER"}
 	}
@@ -80,7 +92,7 @@ func (uc *RegisterUseCase) Execute(ctx context.Context, in RegisterInput) (*Regi
 	if err := uc.events.Publish(ctx, domain.UserRegistered{
 		UserID:            string(user.ID),
 		Email:             email.String(),
-		FullName:          user.FullName,
+		FullName:          user.FullName(),
 		VerificationToken: token,
 	}); err != nil {
 		return nil, err

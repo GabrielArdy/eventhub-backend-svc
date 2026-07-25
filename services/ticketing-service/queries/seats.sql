@@ -9,6 +9,16 @@ SELECT * FROM seats WHERE event_id = $1 ORDER BY row_label, seat_number;
 -- name: ListSeatsByIDs :many
 SELECT * FROM seats WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
+-- name: UpsertSeatFromLayout :exec
+INSERT INTO seats (id, event_id, row_label, seat_number, seat_code, ticket_type_id, x, y)
+VALUES ($1, $2, '', '', $3, $4, $5, $6)
+ON CONFLICT (id) DO UPDATE SET
+    seat_code = $3,
+    ticket_type_id = $4,
+    x = $5,
+    y = $6,
+    updated_at = now();
+
 -- sqlc query: services/ticketing-service/queries/seats.sql
 -- name: SelectSeatForUpdate :one
 SELECT * FROM seats

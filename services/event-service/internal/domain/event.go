@@ -1,6 +1,10 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+	"unicode"
+)
 
 type EventID string
 type TicketTypeID string
@@ -25,6 +29,7 @@ const MaxTicketTypesPerEvent = 10
 type TicketType struct {
 	ID          TicketTypeID
 	Name        string
+	Code        string // human-readable prefix used in ticketing-service's ZONE sequential_code (01-backend-enhance.md Item 2a)
 	Price       Money
 	Quota       int
 	QuotaSold   int
@@ -34,6 +39,27 @@ type TicketType struct {
 	Active      bool
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+}
+
+// DeriveTicketTypeCode produces a deterministic fallback code from a ticket
+// type's name when the organizer doesn't supply one explicitly — the first
+// up-to-3 letters, uppercased (e.g. "Festival Pass" -> "FES"). Simple
+// on purpose: not a full slugify library, just enough to seed a readable
+// per-type prefix for ticketing-service's sequential ZONE codes.
+func DeriveTicketTypeCode(name string) string {
+	var b strings.Builder
+	for _, r := range name {
+		if unicode.IsLetter(r) {
+			b.WriteRune(unicode.ToUpper(r))
+		}
+		if b.Len() >= 3 {
+			break
+		}
+	}
+	if b.Len() == 0 {
+		return "TIX"
+	}
+	return b.String()
 }
 
 // FeeBearer (FR-ORG-012) decides who pays the platform/gateway fee on
@@ -53,12 +79,24 @@ const (
 	LayoutSeatMap LayoutType = "SEAT_MAP"
 )
 
+// LayoutStatus tracks the seatmap canvas's draft/finalize lifecycle
+// (01-backend-enhance.md Item 3d). DRAFT is freely editable via SetLayout;
+// FINALIZED is required before the event can be published, and is what
+// triggers ticketing-service's seat materialization.
+type LayoutStatus string
+
+const (
+	LayoutStatusDraft     LayoutStatus = "DRAFT"
+	LayoutStatusFinalized LayoutStatus = "FINALIZED"
+)
+
 // EventLayout holds structured zone/seat data as opaque JSON — the domain
 // only cares about its Type, never the shape of Data
 // (05-domain-driven-design.md §3.2).
 type EventLayout struct {
-	Type LayoutType
-	Data []byte
+	Type   LayoutType
+	Data   []byte
+	Status LayoutStatus
 }
 
 // Event is the Event Management aggregate root. TicketType and EventLayout
@@ -67,21 +105,27 @@ type EventLayout struct {
 // independently persisted without risking an invalid published state
 // (05-domain-driven-design.md §6 design note).
 type Event struct {
-	ID           EventID
-	OrgID        string
-	Title        string
-	Description  string
-	Category     string
-	Schedule     DateRange
-	Venue        Venue
-	MaxCapacity  int
-	Status       EventStatus
-	CancelReason string
-	TicketTypes  []TicketType
-	Layout       *EventLayout
-	FeeBearer    FeeBearer
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	ID             EventID
+	OrgID          string
+	Title          string
+	Description    string
+	Category       string
+	Schedule       DateRange
+	Venue          Venue
+	MaxCapacity    int
+	Status         EventStatus
+	CancelReason   string
+	TicketTypes    []TicketType
+	Layout         *EventLayout
+	FeeBearer      FeeBearer
+	AgeRestricted  bool
+	MinimumAge     *int
+	PosterImageURL *string
+	PosterThumbURL *string
+	VenueLatitude  *float64
+	VenueLongitude *float64
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 // NewEvent constructs a new DRAFT event (FR-ORG-001).
@@ -128,13 +172,60 @@ func (e *Event) UpdateDetails(title, description, category string, schedule Date
 }
 
 // SetLayout replaces the event's layout — only valid while DRAFT (FR-ORG-003).
+// A new/edited layout always starts (or reverts to) DRAFT status: any data
+// change invalidates a prior finalization, so the organizer must
+// re-finalize before publishing (01-backend-enhance.md Item 3d).
 func (e *Event) SetLayout(layout EventLayout, now time.Time) error {
 	if e.Status != StatusDraft {
 		return ErrEventNotDraft
 	}
+	layout.Status = LayoutStatusDraft
 	e.Layout = &layout
 	e.UpdatedAt = now
 	return nil
+}
+
+// FinalizeLayout locks the current layout data and flips it to FINALIZED
+// (01-backend-enhance.md Item 3d) — a prerequisite for Publish. Re-running
+// while still DRAFT-event is idempotent by design: finalizing twice before
+// publish simply re-confirms the same data, letting the caller re-publish
+// EventLayoutFinalized for ticketing-service to upsert against.
+func (e *Event) FinalizeLayout(now time.Time) error {
+	if e.Layout == nil {
+		return ErrLayoutNotSet
+	}
+	if len(e.TicketTypes) == 0 {
+		return ErrEventIncomplete
+	}
+	e.Layout.Status = LayoutStatusFinalized
+	e.UpdatedAt = now
+	return nil
+}
+
+// SetAgeRestriction implements Item 3a — organizer-set per event, enforced
+// at publish time (not here) via PublishValidationPolicy so a partially
+// filled-in draft doesn't block intermediate saves.
+func (e *Event) SetAgeRestriction(ageRestricted bool, minimumAge *int, now time.Time) {
+	e.AgeRestricted = ageRestricted
+	e.MinimumAge = minimumAge
+	e.UpdatedAt = now
+}
+
+// SetPosterImages implements Item 3b — event-service only ever receives
+// plain URL strings already uploaded via media-service; no upload logic
+// lives here.
+func (e *Event) SetPosterImages(posterImageURL, posterThumbURL *string, now time.Time) {
+	e.PosterImageURL = posterImageURL
+	e.PosterThumbURL = posterThumbURL
+	e.UpdatedAt = now
+}
+
+// SetVenueCoordinates implements Item 3c — required for OFFLINE venues at
+// publish time (PublishValidationPolicy), optional before that.
+func (e *Event) SetVenueCoordinates(lat, lng *float64, now time.Time) {
+	e.VenueLatitude = lat
+	e.VenueLongitude = lng
+	e.UpdatedAt = now
 }
 
 // AddTicketType appends a new TicketType, enforcing the ≤10-per-event
@@ -148,11 +239,16 @@ func (e *Event) AddTicketType(tt TicketType, now time.Time) error {
 	return nil
 }
 
-// UpdateTicketType mutates an existing child TicketType in place.
-func (e *Event) UpdateTicketType(id TicketTypeID, name string, price Money, quota int, saleStartAt, saleEndAt time.Time, maxPerUser int, active bool, now time.Time) error {
+// UpdateTicketType mutates an existing child TicketType in place. An empty
+// code leaves the existing code unchanged — organizers aren't required to
+// resupply it on every edit.
+func (e *Event) UpdateTicketType(id TicketTypeID, name, code string, price Money, quota int, saleStartAt, saleEndAt time.Time, maxPerUser int, active bool, now time.Time) error {
 	for i := range e.TicketTypes {
 		if e.TicketTypes[i].ID == id {
 			e.TicketTypes[i].Name = name
+			if code != "" {
+				e.TicketTypes[i].Code = code
+			}
 			e.TicketTypes[i].Price = price
 			e.TicketTypes[i].Quota = quota
 			e.TicketTypes[i].SaleStartAt = saleStartAt

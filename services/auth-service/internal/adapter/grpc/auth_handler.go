@@ -31,6 +31,7 @@ type AuthHandler struct {
 	getMe              *usecase.GetMeUseCase
 	updateMe           *usecase.UpdateMeUseCase
 	unlockAccount      *usecase.UnlockAccountUseCase
+	getUserBirthInfo   *usecase.GetUserBirthInfoUseCase
 }
 
 func NewAuthHandler(
@@ -46,6 +47,7 @@ func NewAuthHandler(
 	getMe *usecase.GetMeUseCase,
 	updateMe *usecase.UpdateMeUseCase,
 	unlockAccount *usecase.UnlockAccountUseCase,
+	getUserBirthInfo *usecase.GetUserBirthInfoUseCase,
 ) *AuthHandler {
 	return &AuthHandler{
 		register:         register,
@@ -60,15 +62,24 @@ func NewAuthHandler(
 		getMe:            getMe,
 		updateMe:         updateMe,
 		unlockAccount:    unlockAccount,
+		getUserBirthInfo: getUserBirthInfo,
 	}
 }
 
 func (h *AuthHandler) Register(ctx context.Context, req *authv1.RegisterRequest) (*authv1.RegisterResponse, error) {
+	var dob *time.Time
+	if req.GetDateOfBirth() != nil {
+		t := req.GetDateOfBirth().AsTime()
+		dob = &t
+	}
 	out, err := h.register.Execute(ctx, usecase.RegisterInput{
-		FullName: req.GetFullName(),
-		Email:    req.GetEmail(),
-		Password: req.GetPassword(),
-		Role:     req.GetRole(),
+		FirstName:   req.GetFirstName(),
+		MiddleName:  req.GetMiddleName(),
+		LastName:    req.GetLastName(),
+		DateOfBirth: dob,
+		Email:       req.GetEmail(),
+		Password:    req.GetPassword(),
+		Role:        req.GetRole(),
 	})
 	if err != nil {
 		return nil, apperrors.ToGRPCStatus(err)
@@ -167,15 +178,35 @@ func (h *AuthHandler) GetMe(ctx context.Context, req *authv1.GetMeRequest) (*aut
 }
 
 func (h *AuthHandler) UpdateMe(ctx context.Context, req *authv1.UpdateMeRequest) (*authv1.UpdateMeResponse, error) {
+	var dob *time.Time
+	if req.GetDateOfBirth() != nil {
+		t := req.GetDateOfBirth().AsTime()
+		dob = &t
+	}
 	out, err := h.updateMe.Execute(ctx, usecase.UpdateMeInput{
-		UserID:    req.GetUserId(),
-		FullName:  req.GetFullName(),
-		AvatarURL: req.GetAvatarUrl(),
+		UserID:      req.GetUserId(),
+		FirstName:   req.GetFirstName(),
+		MiddleName:  req.GetMiddleName(),
+		LastName:    req.GetLastName(),
+		DateOfBirth: dob,
+		AvatarURL:   req.GetAvatarUrl(),
 	})
 	if err != nil {
 		return nil, apperrors.ToGRPCStatus(err)
 	}
 	return &authv1.UpdateMeResponse{UserId: out.UserID, FullName: out.FullName, AvatarUrl: out.AvatarURL}, nil
+}
+
+func (h *AuthHandler) GetUserBirthInfo(ctx context.Context, req *authv1.GetUserBirthInfoRequest) (*authv1.GetUserBirthInfoResponse, error) {
+	out, err := h.getUserBirthInfo.Execute(ctx, req.GetUserId())
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	resp := &authv1.GetUserBirthInfoResponse{HasDateOfBirth: out.HasDateOfBirth}
+	if out.DateOfBirth != nil {
+		resp.DateOfBirth = timestamppb.New(*out.DateOfBirth)
+	}
+	return resp, nil
 }
 
 func (h *AuthHandler) UnlockAccount(ctx context.Context, req *authv1.UnlockAccountRequest) (*authv1.UnlockAccountResponse, error) {
@@ -193,9 +224,16 @@ func meToProto(out *usecase.MeOutput) *authv1.GetMeResponse {
 		Role:          out.Role,
 		AvatarUrl:     out.AvatarURL,
 		EmailVerified: out.EmailVerified,
+		FirstName:     out.FirstName,
+		MiddleName:    out.MiddleName,
+		LastName:      out.LastName,
+		NameConfirmed: out.NameConfirmed,
 	}
 	if t, err := timestampFromRFC3339(out.CreatedAt); err == nil {
 		resp.CreatedAt = timestamppb.New(t)
+	}
+	if out.DateOfBirth != nil {
+		resp.DateOfBirth = timestamppb.New(*out.DateOfBirth)
 	}
 	return resp
 }

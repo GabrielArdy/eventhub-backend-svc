@@ -78,12 +78,25 @@ func (h *OrderHandler) GetSeatMap(ctx context.Context, req *ticketingv1.GetSeatM
 	}
 	resp := &ticketingv1.GetSeatMapResponse{Seats: make([]*ticketingv1.Seat, 0, len(seats))}
 	for _, s := range seats {
-		resp.Seats = append(resp.Seats, &ticketingv1.Seat{
+		seat := &ticketingv1.Seat{
 			Id:         string(s.ID),
 			RowLabel:   s.RowLabel,
 			SeatNumber: s.SeatNumber,
 			Status:     string(s.Status),
-		})
+		}
+		if s.SeatCode != nil {
+			seat.SeatCode = *s.SeatCode
+		}
+		if s.TicketTypeID != nil {
+			seat.TicketTypeId = *s.TicketTypeID
+		}
+		if s.X != nil {
+			seat.X = *s.X
+		}
+		if s.Y != nil {
+			seat.Y = *s.Y
+		}
+		resp.Seats = append(resp.Seats, seat)
 	}
 	return resp, nil
 }

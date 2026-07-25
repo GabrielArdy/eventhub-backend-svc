@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rsa"
 	"net/http"
+	"strings"
 
 	"github.com/labstack/echo/v4"
 
@@ -52,24 +53,32 @@ var bearerProtectedOperations = map[string]bool{
 	"GetTicketPdf":                true,
 	"HoldPayout":                  true,
 	"ReleasePayout":               true,
+	"FinalizeEventLayout":         true,
+	"GeocodeSearch":               true,
+	"GeocodeReverse":              true,
+	"PresignedUpload":             true,
+	"ProxiedUpload":               true,
 }
 
 // organizerOnlyOperations additionally require Role == ORGANIZER — the
 // Organizer module's entire surface (08-api-requirements.md §9.2).
 var organizerOnlyOperations = map[string]bool{
-	"CreateEvent":      true,
-	"ListEvents":       true,
-	"GetEvent":         true,
-	"UpdateEvent":      true,
-	"SetEventLayout":   true,
-	"SetFeeBearer":     true,
-	"AddTicketType":    true,
-	"UpdateTicketType": true,
-	"PublishEvent":     true,
-	"CancelEvent":      true,
-	"GetEventReport":   true,
-	"GetPayout":        true,
-	"ListPayouts":      true,
+	"CreateEvent":         true,
+	"ListEvents":          true,
+	"GetEvent":            true,
+	"UpdateEvent":         true,
+	"SetEventLayout":      true,
+	"SetFeeBearer":        true,
+	"AddTicketType":       true,
+	"UpdateTicketType":    true,
+	"PublishEvent":        true,
+	"CancelEvent":         true,
+	"GetEventReport":      true,
+	"GetPayout":           true,
+	"ListPayouts":         true,
+	"FinalizeEventLayout": true,
+	"GeocodeSearch":       true,
+	"GeocodeReverse":      true,
 }
 
 // adminOperations additionally require Role == ADMIN — Admin/Finance
@@ -134,6 +143,7 @@ func JWTAuthForOperations(publicKey *rsa.PublicKey) generated.StrictMiddlewareFu
 			reqCtx := context.WithValue(ctx.Request().Context(), reqctx.UserIDKey, claims.Subject)
 			reqCtx = context.WithValue(reqCtx, reqctx.RoleKey, claims.Role)
 			reqCtx = context.WithValue(reqCtx, reqctx.OrgIDKey, claims.OrgID)
+			reqCtx = context.WithValue(reqCtx, reqctx.TokenKey, strings.TrimPrefix(ctx.Request().Header.Get(echo.HeaderAuthorization), "Bearer "))
 			ctx.SetRequest(ctx.Request().WithContext(reqCtx))
 			return f(ctx, request)
 		}

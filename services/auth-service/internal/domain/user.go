@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 type UserID string
 type Role string
@@ -26,7 +29,11 @@ const (
 // happens only via ApproveOrganizerApplication, never assigned directly.
 type User struct {
 	ID                  UserID
-	FullName            string
+	FirstName           string
+	MiddleName          string // optional, may be empty
+	LastName            string
+	NameConfirmed       bool
+	DateOfBirth         *time.Time // date-only semantics; nullable, collected lazily
 	Email               Email
 	PasswordHash        PasswordHash
 	Role                Role
@@ -40,21 +47,42 @@ type User struct {
 	UpdatedAt           time.Time
 }
 
+// FullName computes the display name from the segmented parts — mirrors
+// the Postgres GENERATED ALWAYS AS expression on the users table exactly,
+// so any place needing a name before a DB round-trip (e.g. an event
+// payload) stays consistent with what a fresh read would return.
+func (u *User) FullName() string {
+	parts := make([]string, 0, 3)
+	parts = append(parts, u.FirstName)
+	if u.MiddleName != "" {
+		parts = append(parts, u.MiddleName)
+	}
+	parts = append(parts, u.LastName)
+	return strings.TrimSpace(strings.Join(parts, " "))
+}
+
 // NewUser constructs a new PENDING_VERIFICATION user. Only END_USER and
 // ORGANIZER may self-register (FR-AUTH-001) — STAFF/ADMIN accounts are
-// created through other flows, never this constructor.
-func NewUser(fullName string, email Email, hash PasswordHash, role Role, now time.Time) (*User, error) {
+// created through other flows, never this constructor. NameConfirmed is
+// always true for new registrations since they supply segmented names
+// directly — only legacy rows backfilled from a single full_name column
+// start unconfirmed (migrations/0002_name_dob.sql).
+func NewUser(firstName, middleName, lastName string, dateOfBirth *time.Time, email Email, hash PasswordHash, role Role, now time.Time) (*User, error) {
 	if role != RoleEndUser && role != RoleOrganizer {
 		return nil, ErrInvalidRole
 	}
 	return &User{
-		FullName:     fullName,
-		Email:        email,
-		PasswordHash: hash,
-		Role:         role,
-		Status:       UserPendingVerification,
-		CreatedAt:    now,
-		UpdatedAt:    now,
+		FirstName:     firstName,
+		MiddleName:    middleName,
+		LastName:      lastName,
+		NameConfirmed: true,
+		DateOfBirth:   dateOfBirth,
+		Email:         email,
+		PasswordHash:  hash,
+		Role:          role,
+		Status:        UserPendingVerification,
+		CreatedAt:     now,
+		UpdatedAt:     now,
 	}, nil
 }
 
@@ -117,9 +145,29 @@ func (u *User) ChangePassword(hash PasswordHash, now time.Time) {
 	u.UpdatedAt = now
 }
 
-func (u *User) UpdateProfile(fullName, avatarURL string, now time.Time) {
-	if fullName != "" {
-		u.FullName = fullName
+// UpdateProfile applies a partial update — empty string means "leave
+// unchanged" for each name segment, same convention the original
+// single-field version used. Any name-segment edit marks the name
+// confirmed, since the user has now explicitly reviewed/set it themselves.
+func (u *User) UpdateProfile(firstName, middleName, lastName string, dateOfBirth *time.Time, avatarURL string, now time.Time) {
+	nameChanged := false
+	if firstName != "" {
+		u.FirstName = firstName
+		nameChanged = true
+	}
+	if middleName != "" {
+		u.MiddleName = middleName
+		nameChanged = true
+	}
+	if lastName != "" {
+		u.LastName = lastName
+		nameChanged = true
+	}
+	if nameChanged {
+		u.NameConfirmed = true
+	}
+	if dateOfBirth != nil {
+		u.DateOfBirth = dateOfBirth
 	}
 	if avatarURL != "" {
 		u.AvatarURL = avatarURL

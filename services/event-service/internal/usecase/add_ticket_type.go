@@ -23,6 +23,7 @@ type AddTicketTypeInput struct {
 	EventID     string
 	OrgID       string
 	Name        string
+	Code        string // optional; defaults to domain.DeriveTicketTypeCode(Name) if empty
 	PriceIDR    int64
 	Quota       int
 	SaleStartAt time.Time
@@ -50,9 +51,15 @@ func (uc *AddTicketTypeUseCase) Execute(ctx context.Context, in AddTicketTypeInp
 		return nil, &apperrors.ValidationError{Field: "quota", Message: "must be greater than zero"}
 	}
 
+	code := in.Code
+	if code == "" {
+		code = domain.DeriveTicketTypeCode(in.Name)
+	}
+
 	now := uc.clock.Now()
 	tt := domain.TicketType{
 		Name:        in.Name,
+		Code:        code,
 		Price:       price,
 		Quota:       in.Quota,
 		SaleStartAt: in.SaleStartAt,

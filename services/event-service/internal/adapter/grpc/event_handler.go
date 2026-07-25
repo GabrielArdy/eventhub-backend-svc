@@ -33,6 +33,9 @@ type EventHandler struct {
 	releaseQuota     *usecase.ReleaseQuotaUseCase
 	setFeeBearer     *usecase.SetFeeBearerUseCase
 	listPublished    *usecase.ListPublishedEventsUseCase
+	geocodeSearch    *usecase.GeocodeSearchUseCase
+	geocodeReverse   *usecase.GeocodeReverseUseCase
+	finalizeLayout   *usecase.FinalizeLayoutUseCase
 }
 
 func NewEventHandler(
@@ -50,6 +53,9 @@ func NewEventHandler(
 	releaseQuota *usecase.ReleaseQuotaUseCase,
 	setFeeBearer *usecase.SetFeeBearerUseCase,
 	listPublished *usecase.ListPublishedEventsUseCase,
+	geocodeSearch *usecase.GeocodeSearchUseCase,
+	geocodeReverse *usecase.GeocodeReverseUseCase,
+	finalizeLayout *usecase.FinalizeLayoutUseCase,
 ) *EventHandler {
 	return &EventHandler{
 		createEvent:      createEvent,
@@ -66,6 +72,9 @@ func NewEventHandler(
 		releaseQuota:     releaseQuota,
 		setFeeBearer:     setFeeBearer,
 		listPublished:    listPublished,
+		geocodeSearch:    geocodeSearch,
+		geocodeReverse:   geocodeReverse,
+		finalizeLayout:   finalizeLayout,
 	}
 }
 
@@ -81,6 +90,12 @@ func (h *EventHandler) CreateEvent(ctx context.Context, req *eventv1.CreateEvent
 		VenueAddress:   req.GetVenueAddress(),
 		VenueOnlineURL: req.GetVenueOnlineUrl(),
 		MaxCapacity:    int(req.GetMaxCapacity()),
+		AgeRestricted:  req.GetAgeRestricted(),
+		MinimumAge:     zeroToNilInt(int(req.GetMinimumAge())),
+		PosterImageURL: zeroToNilStr(req.GetPosterImageUrl()),
+		PosterThumbURL: zeroToNilStr(req.GetPosterThumbUrl()),
+		VenueLatitude:  zeroToNilFloat(req.GetVenueLatitude()),
+		VenueLongitude: zeroToNilFloat(req.GetVenueLongitude()),
 	})
 	if err != nil {
 		return nil, apperrors.ToGRPCStatus(err)
@@ -137,6 +152,12 @@ func (h *EventHandler) UpdateEvent(ctx context.Context, req *eventv1.UpdateEvent
 		VenueAddress:   req.GetVenueAddress(),
 		VenueOnlineURL: req.GetVenueOnlineUrl(),
 		MaxCapacity:    int(req.GetMaxCapacity()),
+		AgeRestricted:  req.GetAgeRestricted(),
+		MinimumAge:     zeroToNilInt(int(req.GetMinimumAge())),
+		PosterImageURL: zeroToNilStr(req.GetPosterImageUrl()),
+		PosterThumbURL: zeroToNilStr(req.GetPosterThumbUrl()),
+		VenueLatitude:  zeroToNilFloat(req.GetVenueLatitude()),
+		VenueLongitude: zeroToNilFloat(req.GetVenueLongitude()),
 	})
 	if err != nil {
 		return nil, apperrors.ToGRPCStatus(err)
@@ -167,6 +188,7 @@ func (h *EventHandler) AddTicketType(ctx context.Context, req *eventv1.AddTicket
 		SaleStartAt: req.GetSaleStartAt().AsTime(),
 		SaleEndAt:   req.GetSaleEndAt().AsTime(),
 		MaxPerUser:  int(req.GetMaxPerUser()),
+		Code:        req.GetCode(),
 	})
 	if err != nil {
 		return nil, apperrors.ToGRPCStatus(err)
@@ -186,6 +208,7 @@ func (h *EventHandler) UpdateTicketType(ctx context.Context, req *eventv1.Update
 		SaleEndAt:    req.GetSaleEndAt().AsTime(),
 		MaxPerUser:   int(req.GetMaxPerUser()),
 		Active:       req.GetActive(),
+		Code:         req.GetCode(),
 	})
 	if err != nil {
 		return nil, apperrors.ToGRPCStatus(err)
@@ -276,6 +299,41 @@ func (h *EventHandler) ListPublishedEvents(ctx context.Context, req *eventv1.Lis
 	}, nil
 }
 
+func (h *EventHandler) Geocode(ctx context.Context, req *eventv1.GeocodeRequest) (*eventv1.GeocodeResponse, error) {
+	results, err := h.geocodeSearch.Execute(ctx, req.GetQuery())
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	out := &eventv1.GeocodeResponse{}
+	for _, r := range results {
+		out.Results = append(out.Results, &eventv1.GeocodeResultProto{
+			DisplayName: r.DisplayName,
+			Latitude:    r.Latitude,
+			Longitude:   r.Longitude,
+		})
+	}
+	return out, nil
+}
+
+func (h *EventHandler) ReverseGeocode(ctx context.Context, req *eventv1.ReverseGeocodeRequest) (*eventv1.ReverseGeocodeResponse, error) {
+	result, err := h.geocodeReverse.Execute(ctx, req.GetLatitude(), req.GetLongitude())
+	if err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.ReverseGeocodeResponse{
+		DisplayName: result.DisplayName,
+		Latitude:    result.Latitude,
+		Longitude:   result.Longitude,
+	}, nil
+}
+
+func (h *EventHandler) FinalizeLayout(ctx context.Context, req *eventv1.FinalizeLayoutRequest) (*eventv1.FinalizeLayoutResponse, error) {
+	if err := h.finalizeLayout.Execute(ctx, req.GetEventId(), req.GetOrgId()); err != nil {
+		return nil, apperrors.ToGRPCStatus(err)
+	}
+	return &eventv1.FinalizeLayoutResponse{Status: string(domain.LayoutStatusFinalized)}, nil
+}
+
 func toProtoEvent(e *domain.Event) *eventv1.Event {
 	pe := &eventv1.Event{
 		Id:             string(e.ID),
@@ -293,12 +351,18 @@ func toProtoEvent(e *domain.Event) *eventv1.Event {
 		CancelReason:   e.CancelReason,
 		CreatedAt:      timestamppb.New(e.CreatedAt),
 		FeeBearer:      string(e.FeeBearer),
+		AgeRestricted:  e.AgeRestricted,
+		MinimumAge:     int32(intOrZero(e.MinimumAge)),
+		PosterImageUrl: strOrZero(e.PosterImageURL),
+		PosterThumbUrl: strOrZero(e.PosterThumbURL),
+		VenueLatitude:  floatOrZero(e.VenueLatitude),
+		VenueLongitude: floatOrZero(e.VenueLongitude),
 	}
 	for i := range e.TicketTypes {
 		pe.TicketTypes = append(pe.TicketTypes, toProtoTicketType(&e.TicketTypes[i]))
 	}
 	if e.Layout != nil {
-		pe.Layout = &eventv1.EventLayout{Type: string(e.Layout.Type), Data: e.Layout.Data}
+		pe.Layout = &eventv1.EventLayout{Type: string(e.Layout.Type), Data: e.Layout.Data, Status: string(e.Layout.Status)}
 	}
 	return pe
 }
@@ -314,5 +378,48 @@ func toProtoTicketType(tt *domain.TicketType) *eventv1.TicketType {
 		SaleEndAt:   timestamppb.New(tt.SaleEndAt),
 		MaxPerUser:  int32(tt.MaxPerUser),
 		Active:      tt.Active,
+		Code:        tt.Code,
 	}
+}
+
+func zeroToNilInt(i int) *int {
+	if i == 0 {
+		return nil
+	}
+	return &i
+}
+
+func zeroToNilStr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func zeroToNilFloat(f float64) *float64 {
+	if f == 0 {
+		return nil
+	}
+	return &f
+}
+
+func intOrZero(i *int) int {
+	if i == nil {
+		return 0
+	}
+	return *i
+}
+
+func strOrZero(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func floatOrZero(f *float64) float64 {
+	if f == nil {
+		return 0
+	}
+	return *f
 }

@@ -95,12 +95,13 @@ func toDomainOrder(row sqlc.Order) *domain.Order {
 
 func toInsertOrderItemParams(orderID domain.OrderID, item *domain.OrderItem) sqlc.InsertOrderItemParams {
 	return sqlc.InsertOrderItemParams{
-		OrderID:      uuidToPg(string(orderID)),
-		TicketTypeID: string(item.TicketTypeID),
-		Quantity:     int32(item.Quantity),
-		UnitPriceIdr: item.UnitPrice.AmountIDR(),
-		SubtotalIdr:  item.Subtotal.AmountIDR(),
-		SeatID:       item.SeatID,
+		OrderID:        uuidToPg(string(orderID)),
+		TicketTypeID:   string(item.TicketTypeID),
+		Quantity:       int32(item.Quantity),
+		UnitPriceIdr:   item.UnitPrice.AmountIDR(),
+		SubtotalIdr:    item.Subtotal.AmountIDR(),
+		SeatID:         item.SeatID,
+		TicketTypeCode: item.TicketTypeCode,
 	}
 }
 
@@ -108,10 +109,11 @@ func toDomainOrderItem(row sqlc.OrderItem) domain.OrderItem {
 	unitPrice, _ := domain.NewMoney(row.UnitPriceIdr)
 	subtotal, _ := domain.NewMoney(row.SubtotalIdr)
 	return domain.OrderItem{
-		TicketTypeID: domain.TicketTypeID(row.TicketTypeID),
-		SeatID:       row.SeatID,
-		Quantity:     int(row.Quantity),
-		UnitPrice:    unitPrice,
-		Subtotal:     subtotal,
+		TicketTypeID:   domain.TicketTypeID(row.TicketTypeID),
+		TicketTypeCode: row.TicketTypeCode,
+		SeatID:         row.SeatID,
+		Quantity:       int(row.Quantity),
+		UnitPrice:      unitPrice,
+		Subtotal:       subtotal,
 	}
 }

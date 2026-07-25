@@ -57,6 +57,12 @@ type SeatRepository interface {
 	TryLockSeat(ctx context.Context, seatID domain.SeatID, orderID string, until time.Time) (bool, error)
 	ReleaseSeat(ctx context.Context, seatID domain.SeatID) error
 	MarkSeatSold(ctx context.Context, seatID domain.SeatID) error
+	// UpsertFromLayout idempotently materializes/updates a single seat row
+	// from a SEAT-mode canvas section (01-backend-enhance.md Item 3d) — the
+	// async EventLayoutFinalized consumer's write path, keyed by the
+	// canvas-authored seat ID (a UUID) rather than row/number like the
+	// legacy EnsureMaterialized path.
+	UpsertFromLayout(ctx context.Context, id domain.SeatID, eventID, seatCode, ticketTypeID string, x, y float64) error
 }
 
 // TicketRepository persists the Ticket aggregate — created only by
@@ -77,4 +83,8 @@ type TicketRepository interface {
 	// verified none are USED, so this is a plain bulk status update, not a
 	// per-ticket domain round trip like InsertBatch's creation path.
 	MarkRefundedByOrderID(ctx context.Context, orderID string, now time.Time) error
+	// NextSequentialNumber atomically increments and returns the per-
+	// ticket-type counter backing ZONE tickets' sequential_code
+	// (01-backend-enhance.md Item 2a).
+	NextSequentialNumber(ctx context.Context, ticketTypeID string) (int, error)
 }

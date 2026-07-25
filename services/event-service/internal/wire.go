@@ -10,6 +10,7 @@ import (
 	"github.com/eventhub-id/eventhub-backend/pkg/config"
 	pkgoutbox "github.com/eventhub-id/eventhub-backend/pkg/outbox"
 	"github.com/eventhub-id/eventhub-backend/services/event-service/generated/sqlc"
+	"github.com/eventhub-id/eventhub-backend/services/event-service/internal/adapter/geocode"
 	eventgrpc "github.com/eventhub-id/eventhub-backend/services/event-service/internal/adapter/grpc"
 	"github.com/eventhub-id/eventhub-backend/services/event-service/internal/adapter/nats"
 	eventoutbox "github.com/eventhub-id/eventhub-backend/services/event-service/internal/adapter/outbox"
@@ -25,6 +26,14 @@ type Config struct {
 	GRPCPort     string `env:"GRPC_PORT" envDefault:":9002"`
 	OTLPEndpoint string `env:"OTLP_ENDPOINT" envDefault:""`
 	Timezone     string `env:"TZ" envDefault:"Asia/Jakarta"`
+	// NominatimBaseURL defaults to the public OpenStreetMap instance for
+	// local dev only — its 1 req/s usage policy makes it unsuitable for
+	// production; production deployments must point this at a
+	// self-hosted or commercial Nominatim-compatible instance.
+	NominatimBaseURL string `env:"NOMINATIM_BASE_URL" envDefault:"https://nominatim.openstreetmap.org"`
+	// GeocodeUserAgent identifies this backend to the geocoding provider —
+	// Nominatim's usage policy requires it on every request.
+	GeocodeUserAgent string `env:"GEOCODE_USER_AGENT" envDefault:"eventhub-backend/1.0"`
 }
 
 func LoadConfig() Config {
@@ -82,12 +91,18 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	listPublishedUC := usecase.NewListPublishedEventsUseCase(eventRepo)
 	closeExpiredTicketTypesUC := usecase.NewCloseExpiredTicketTypesUseCase(eventRepo)
 
+	geocodeClient := geocode.New(cfg.NominatimBaseURL, cfg.GeocodeUserAgent)
+	geocodeSearchUC := usecase.NewGeocodeSearchUseCase(geocodeClient)
+	geocodeReverseUC := usecase.NewGeocodeReverseUseCase(geocodeClient)
+	finalizeLayoutUC := usecase.NewFinalizeLayoutUseCase(eventRepo, outboxPublisher, clock)
+
 	handler := eventgrpc.NewEventHandler(
 		createEventUC, getEventUC, listEventsUC, updateEventUC,
 		setLayoutUC, addTicketTypeUC, updateTicketTypeUC,
 		publishEventUC, cancelEventUC,
 		getPublicEventUC, reserveQuotaUC, releaseQuotaUC,
 		setFeeBearerUC, listPublishedUC,
+		geocodeSearchUC, geocodeReverseUC, finalizeLayoutUC,
 	)
 
 	var relay *pkgoutbox.Relay

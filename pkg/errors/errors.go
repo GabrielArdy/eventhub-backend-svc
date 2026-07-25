@@ -51,6 +51,16 @@ var (
 	ErrEventIncomplete    = errors.New("event is missing required fields or has no active ticket type")
 	ErrCapacityExceeded   = errors.New("ticket quota exceeds venue capacity buffer")
 	ErrTicketTypeNotFound = errors.New("ticket type not found")
+
+	// Enhancement-pass additions (01-backend-enhance.md).
+	ErrAgeRestrictionInvalid    = errors.New("age-restricted events require a minimum_age greater than zero")
+	ErrVenueCoordinatesRequired = errors.New("offline venues require latitude/longitude before publish")
+	ErrLayoutNotSet             = errors.New("event has no layout to finalize")
+	ErrLayoutNotFinalized       = errors.New("event layout must be finalized before publish")
+
+	// GetUserBirthInfo/age-verification (auth-service <-> ticketing-service).
+	ErrAgeVerificationRequired = errors.New("date of birth is required to order this age-restricted event")
+	ErrUnderage                = errors.New("buyer does not meet this event's minimum age requirement")
 )
 
 // Application errors — the use case cannot complete for a reason outside

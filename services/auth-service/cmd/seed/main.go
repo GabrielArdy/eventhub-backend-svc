@@ -38,19 +38,20 @@ const (
 )
 
 type userSeed struct {
-	Email    string
-	FullName string
-	Role     string
-	OrgID    *string
+	Email     string
+	FirstName string
+	LastName  string
+	Role      string
+	OrgID     *string
 }
 
 var seedUsers = []userSeed{
-	{"admin@eventhub.dev", "Admin EventHub", "ADMIN", nil},
-	{"staff@eventhub.dev", "Staff Gate", "STAFF", nil},
-	{"organizer1@eventhub.dev", "Globaltech Events", "ORGANIZER", ptr(orgGlobaltech)},
-	{"organizer2@eventhub.dev", "Nadaria Live", "ORGANIZER", ptr(orgNadaria)},
-	{"user1@eventhub.dev", "Budi Santoso", "END_USER", nil},
-	{"user2@eventhub.dev", "Siti Rahma", "END_USER", nil},
+	{"admin@eventhub.dev", "Admin", "EventHub", "ADMIN", nil},
+	{"staff@eventhub.dev", "Staff", "Gate", "STAFF", nil},
+	{"organizer1@eventhub.dev", "Globaltech", "Events", "ORGANIZER", ptr(orgGlobaltech)},
+	{"organizer2@eventhub.dev", "Nadaria", "Live", "ORGANIZER", ptr(orgNadaria)},
+	{"user1@eventhub.dev", "Budi", "Santoso", "END_USER", nil},
+	{"user2@eventhub.dev", "Siti", "Rahma", "END_USER", nil},
 }
 
 func main() {
@@ -80,16 +81,17 @@ func run() error {
 
 	for _, u := range seedUsers {
 		if _, err := pool.Exec(ctx, `
-			INSERT INTO users (full_name, email, password_hash, role, status, org_id, created_at, updated_at)
-			VALUES ($1, $2, $3, $4, 'ACTIVE', $5, now(), now())
+			INSERT INTO users (first_name, last_name, name_confirmed, email, password_hash, role, status, org_id, created_at, updated_at)
+			VALUES ($1, $2, true, $3, $4, $5, 'ACTIVE', $6, now(), now())
 			ON CONFLICT (email) DO UPDATE SET
-				full_name     = EXCLUDED.full_name,
+				first_name    = EXCLUDED.first_name,
+				last_name     = EXCLUDED.last_name,
 				password_hash = EXCLUDED.password_hash,
 				role          = EXCLUDED.role,
 				status        = EXCLUDED.status,
 				org_id        = EXCLUDED.org_id,
 				updated_at    = now()`,
-			u.FullName, u.Email, hash.String(), u.Role, u.OrgID); err != nil {
+			u.FirstName, u.LastName, u.Email, hash.String(), u.Role, u.OrgID); err != nil {
 			return fmt.Errorf("upsert user %s: %w", u.Email, err)
 		}
 	}

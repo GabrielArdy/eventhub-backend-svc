@@ -37,6 +37,18 @@ func translateDomainErr(err error) error {
 		return apperrors.ErrCapacityExceeded
 	case apperrors.Is(err, domain.ErrTicketTypeNotFound):
 		return apperrors.ErrTicketTypeNotFound
+	case apperrors.Is(err, domain.ErrAgeRestrictionInvalid):
+		return apperrors.ErrAgeRestrictionInvalid
+	case apperrors.Is(err, domain.ErrVenueCoordinatesRequired):
+		return apperrors.ErrVenueCoordinatesRequired
+	case apperrors.Is(err, domain.ErrLayoutNotSet):
+		return apperrors.ErrLayoutNotSet
+	case apperrors.Is(err, domain.ErrLayoutNotFinalized):
+		return apperrors.ErrLayoutNotFinalized
+	case apperrors.Is(err, domain.ErrInvalidSectionMode):
+		return &apperrors.ValidationError{Field: "layout.sections[].mode", Message: "must be SEAT or ZONE"}
+	case apperrors.Is(err, domain.ErrSeatModeSectionEmpty):
+		return &apperrors.ValidationError{Field: "layout.sections[].seats", Message: "SEAT-mode sections must declare at least one seat"}
 	default:
 		return err
 	}

@@ -29,13 +29,17 @@ func NewUserRepository(q *sqlc.Queries) *UserRepository {
 func (r *UserRepository) Save(ctx context.Context, u *domain.User) error {
 	if u.ID == "" {
 		row, err := r.queries.InsertUser(ctx, sqlc.InsertUserParams{
-			FullName:     u.FullName,
-			Email:        u.Email.String(),
-			PasswordHash: u.PasswordHash.String(),
-			Role:         sqlc.UserRole(u.Role),
-			Status:       sqlc.UserStatus(u.Status),
-			CreatedAt:    toPgTimestamptz(u.CreatedAt),
-			UpdatedAt:    toPgTimestamptz(u.UpdatedAt),
+			FirstName:     u.FirstName,
+			MiddleName:    nilIfEmpty(u.MiddleName),
+			LastName:      u.LastName,
+			NameConfirmed: u.NameConfirmed,
+			DateOfBirth:   toPgDatePtr(u.DateOfBirth),
+			Email:         u.Email.String(),
+			PasswordHash:  u.PasswordHash.String(),
+			Role:          sqlc.UserRole(u.Role),
+			Status:        sqlc.UserStatus(u.Status),
+			CreatedAt:     toPgTimestamptz(u.CreatedAt),
+			UpdatedAt:     toPgTimestamptz(u.UpdatedAt),
 		})
 		if err != nil {
 			var pgErr *pgconn.PgError
@@ -50,7 +54,11 @@ func (r *UserRepository) Save(ctx context.Context, u *domain.User) error {
 
 	err := r.queries.UpdateUser(ctx, sqlc.UpdateUserParams{
 		ID:                  uuidToPg(string(u.ID)),
-		FullName:            u.FullName,
+		FirstName:           u.FirstName,
+		MiddleName:          nilIfEmpty(u.MiddleName),
+		LastName:            u.LastName,
+		NameConfirmed:       u.NameConfirmed,
+		DateOfBirth:         toPgDatePtr(u.DateOfBirth),
 		AvatarUrl:           u.AvatarURL,
 		PasswordHash:        u.PasswordHash.String(),
 		Role:                sqlc.UserRole(u.Role),
@@ -93,7 +101,11 @@ func toDomainUser(row sqlc.User) (*domain.User, error) {
 	}
 	return &domain.User{
 		ID:                  domain.UserID(pgToUUID(row.ID)),
-		FullName:            row.FullName,
+		FirstName:           row.FirstName,
+		MiddleName:          emptyIfNil(row.MiddleName),
+		LastName:            row.LastName,
+		NameConfirmed:       row.NameConfirmed,
+		DateOfBirth:         fromPgDatePtr(row.DateOfBirth),
 		Email:               email,
 		PasswordHash:        domain.NewPasswordHash(row.PasswordHash),
 		Role:                domain.Role(row.Role),

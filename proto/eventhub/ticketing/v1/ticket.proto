@@ -44,4 +44,9 @@ message TicketResponse {
   google.protobuf.Timestamp checkin_at = 8;
   string checkin_by = 9;
   google.protobuf.Timestamp created_at = 10;
+  // seat_code/sequential_code implement 01-backend-enhance.md Item 2a —
+  // snapshotted at issuance, never a live join. seat_code is set for
+  // SEAT_MAP tickets, sequential_code for ZONE tickets.
+  string seat_code = 11;
+  string sequential_code = 12;
 }

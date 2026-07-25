@@ -64,6 +64,13 @@ message Seat {
   string row_label = 2;
   string seat_number = 3;
   string status = 4; // AVAILABLE | LOCKED | SOLD | UNAVAILABLE
+  // seat_code/ticket_type_id/x/y are populated for seats materialized from
+  // a SEAT-mode canvas section (01-backend-enhance.md Item 3d) — empty/zero
+  // for seats materialized via the legacy row/number path.
+  string seat_code = 5;
+  string ticket_type_id = 6;
+  double x = 7;
+  double y = 8;
 }
 
 message GetSeatMapRequest {

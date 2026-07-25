@@ -26,14 +26,19 @@ type TicketTypeInfo struct {
 	Active      bool
 	SaleStartAt time.Time
 	SaleEndAt   time.Time
+	// Code is the ZONE sequential_code prefix (01-backend-enhance.md Item 2a).
+	Code string
 }
 
 // EventInfo is the subset of event-service's Event this service needs.
 type EventInfo struct {
 	Status      string
-	LayoutType  string // "" | ZONE | SEAT_MAP
-	LayoutData  []byte // opaque JSON, only meaningful when LayoutType == SEAT_MAP
+	LayoutType  string                    // "" | ZONE | SEAT_MAP
+	LayoutData  []byte                    // opaque JSON, only meaningful when LayoutType == SEAT_MAP
 	TicketTypes map[string]TicketTypeInfo // keyed by ticket_type_id
+	// AgeRestricted/MinimumAge implement Item 3a's order-time enforcement.
+	AgeRestricted bool
+	MinimumAge    int
 }
 
 // EventServiceClient crosses the Event Management / Ticketing bounded-
@@ -46,6 +51,20 @@ type EventServiceClient interface {
 	// when the reservation would exceed remaining quota.
 	ReserveQuota(ctx context.Context, ticketTypeID string, qty int) (bool, error)
 	ReleaseQuota(ctx context.Context, ticketTypeID string, qty int) error
+}
+
+// UserBirthInfo is the subset of auth-service's User this service needs
+// for age-restricted event enforcement (01-backend-enhance.md Item 1b/3a).
+type UserBirthInfo struct {
+	DateOfBirth    *time.Time
+	HasDateOfBirth bool
+}
+
+// AuthServiceClient crosses the Identity & Access / Ticketing bounded-
+// context boundary via gRPC — M2M, no ownership check, mirrors
+// EventServiceClient's cross-context pattern.
+type AuthServiceClient interface {
+	GetUserBirthInfo(ctx context.Context, userID string) (*UserBirthInfo, error)
 }
 
 // SeatLockCache is the Redis fast-path check from

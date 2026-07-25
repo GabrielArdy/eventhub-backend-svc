@@ -1,6 +1,6 @@
 -- name: InsertTicket :exec
-INSERT INTO tickets (id, order_id, user_id, ticket_type_id, seat_id, status, qr_token, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+INSERT INTO tickets (id, order_id, user_id, ticket_type_id, seat_id, status, qr_token, seat_code, sequential_code, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
 -- name: GetTicketByID :one
 SELECT * FROM tickets WHERE id = $1;

@@ -17,13 +17,13 @@ import (
 
 	"github.com/eventhub-id/eventhub-backend/pkg/config"
 	pkgoutbox "github.com/eventhub-id/eventhub-backend/pkg/outbox"
+	"github.com/eventhub-id/eventhub-backend/services/auth-service/generated/sqlc"
 	authgrpc "github.com/eventhub-id/eventhub-backend/services/auth-service/internal/adapter/grpc"
 	"github.com/eventhub-id/eventhub-backend/services/auth-service/internal/adapter/nats"
 	authoutbox "github.com/eventhub-id/eventhub-backend/services/auth-service/internal/adapter/outbox"
 	"github.com/eventhub-id/eventhub-backend/services/auth-service/internal/adapter/postgres"
 	authredis "github.com/eventhub-id/eventhub-backend/services/auth-service/internal/adapter/redis"
 	"github.com/eventhub-id/eventhub-backend/services/auth-service/internal/adapter/security"
-	"github.com/eventhub-id/eventhub-backend/services/auth-service/generated/sqlc"
 	"github.com/eventhub-id/eventhub-backend/services/auth-service/internal/usecase"
 )
 
@@ -97,12 +97,13 @@ func BuildApp(ctx context.Context, cfg Config) (*App, error) {
 	getMeUC := usecase.NewGetMeUseCase(userRepo)
 	updateMeUC := usecase.NewUpdateMeUseCase(userRepo, clock)
 	unlockAccountUC := usecase.NewUnlockAccountUseCase(userRepo, clock)
+	getUserBirthInfoUC := usecase.NewGetUserBirthInfoUseCase(userRepo)
 
 	handler := authgrpc.NewAuthHandler(
 		registerUC, verifyEmailUC, loginUC, refreshTokenUC,
 		forgotPasswordUC, resetPasswordUC,
 		applyOrganizerUC, approveOrganizerUC, rejectOrganizerUC,
-		getMeUC, updateMeUC, unlockAccountUC,
+		getMeUC, updateMeUC, unlockAccountUC, getUserBirthInfoUC,
 	)
 
 	var relay *pkgoutbox.Relay

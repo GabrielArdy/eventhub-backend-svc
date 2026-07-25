@@ -27,10 +27,15 @@ const OrderExpiryWindow = 10 * time.Minute
 // release without re-deriving them from anywhere else.
 type OrderItem struct {
 	TicketTypeID TicketTypeID
-	SeatID       *string
-	Quantity     int
-	UnitPrice    Money
-	Subtotal     Money
+	// TicketTypeCode is a snapshot of event-service's TicketType.Code at
+	// order-creation time (01-backend-enhance.md Item 2a) — ConfirmOrderPaidUseCase
+	// reads it from here rather than re-calling event-service, since the
+	// ticket's sequential_code must never live-join across services.
+	TicketTypeCode string
+	SeatID         *string
+	Quantity       int
+	UnitPrice      Money
+	Subtotal       Money
 }
 
 // OrderPricing mirrors the domain model's invariant: total = subtotal +

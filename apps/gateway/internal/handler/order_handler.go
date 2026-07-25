@@ -90,12 +90,25 @@ func (h *OrderHandler) GetSeatMap(ctx context.Context, request generated.GetSeat
 	seats := make([]generated.SeatObject, 0, len(resp.GetSeats()))
 	for _, s := range resp.GetSeats() {
 		status := generated.SeatObjectStatus(s.GetStatus())
-		seats = append(seats, generated.SeatObject{
+		seat := generated.SeatObject{
 			Id:         strPtr(s.GetId()),
 			RowLabel:   strPtr(s.GetRowLabel()),
 			SeatNumber: strPtr(s.GetSeatNumber()),
 			Status:     &status,
-		})
+		}
+		if s.GetSeatCode() != "" {
+			seat.SeatCode = strPtr(s.GetSeatCode())
+		}
+		if s.GetTicketTypeId() != "" {
+			seat.TicketTypeId = strPtr(s.GetTicketTypeId())
+		}
+		if s.GetX() != 0 {
+			seat.X = float64Ptr(s.GetX())
+		}
+		if s.GetY() != 0 {
+			seat.Y = float64Ptr(s.GetY())
+		}
+		seats = append(seats, seat)
 	}
 	out.Data.Seats = &seats
 	return out, nil

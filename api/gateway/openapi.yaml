@@ -32,10 +32,13 @@ components:
 
     RegisterRequest:
       type: object
-      required: [full_name, email, password, role]
+      required: [first_name, last_name, email, password, role]
       additionalProperties: false
       properties:
-        full_name: { type: string, minLength: 1, maxLength: 200 }
+        first_name: { type: string, minLength: 1, maxLength: 100 }
+        middle_name: { type: string, maxLength: 100 }
+        last_name: { type: string, minLength: 1, maxLength: 100 }
+        date_of_birth: { type: string, format: date, description: "Optional at registration; required before ordering an age-restricted event." }
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 8, description: "Must contain upper, lower, and a digit (FR-AUTH-001)." }
         role: { type: string, enum: [END_USER, ORGANIZER] }
@@ -147,6 +150,38 @@ components:
             application_id: { type: string }
             status: { type: string, enum: [PENDING] }
 
+    PresignedUploadRequest:
+      type: object
+      required: [purpose, content_type]
+      additionalProperties: false
+      properties:
+        purpose: { type: string, enum: [avatar, identity_document, event_background] }
+        content_type: { type: string, example: "image/jpeg" }
+
+    PresignedUploadResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            asset_id: { type: string }
+            upload_url: { type: string, format: uri, description: "PUT the file bytes here directly — 5-minute TTL." }
+            public_url: { type: string, format: uri, description: "Where the uploaded file will be publicly reachable once the PUT completes." }
+
+    ProxiedUploadResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            asset_id: { type: string }
+            url: { type: string, format: uri }
+            thumb_url: { type: string, format: uri }
+
     RegisterDeviceTokenRequest:
       type: object
       required: [token, platform]
@@ -173,7 +208,12 @@ components:
           type: object
           properties:
             user_id: { type: string }
-            full_name: { type: string }
+            full_name: { type: string, description: "Server-computed from first/middle/last_name." }
+            first_name: { type: string }
+            middle_name: { type: string }
+            last_name: { type: string }
+            name_confirmed: { type: boolean, description: "False only for legacy accounts backfilled from a single full_name column — frontend should prompt once to confirm/correct." }
+            date_of_birth: { type: string, format: date, nullable: true }
             email: { type: string }
             role: { type: string }
             avatar_url: { type: string }
@@ -184,7 +224,10 @@ components:
       type: object
       additionalProperties: false
       properties:
-        full_name: { type: string, maxLength: 200 }
+        first_name: { type: string, maxLength: 100 }
+        middle_name: { type: string, maxLength: 100 }
+        last_name: { type: string, maxLength: 100 }
+        date_of_birth: { type: string, format: date }
         avatar_url: { type: string, format: uri }
 
     ApproveOrganizerApplicationResponse:
@@ -230,6 +273,7 @@ components:
       properties:
         id: { type: string }
         name: { type: string }
+        code: { type: string, description: "Prefix used in ticketing-service's ZONE sequential ticket codes." }
         price_idr: { type: integer, format: int64 }
         quota: { type: integer }
         quota_sold: { type: integer }
@@ -243,6 +287,7 @@ components:
       properties:
         type: { type: string, enum: [ZONE, SEAT_MAP] }
         data: { type: object, additionalProperties: true }
+        status: { type: string, enum: [DRAFT, FINALIZED] }
 
     EventObject:
       type: object
@@ -267,6 +312,12 @@ components:
           allOf: [{ $ref: '#/components/schemas/EventLayoutObject' }]
         created_at: { type: string, format: date-time }
         fee_bearer: { type: string, enum: [BUYER, ORGANIZER] }
+        age_restricted: { type: boolean }
+        minimum_age: { type: integer, nullable: true }
+        poster_image_url: { type: string, format: uri, nullable: true }
+        poster_thumb_url: { type: string, format: uri, nullable: true }
+        venue_latitude: { type: number, format: double, nullable: true, minimum: -90, maximum: 90 }
+        venue_longitude: { type: number, format: double, nullable: true, minimum: -180, maximum: 180 }
 
     SetFeeBearerRequest:
       type: object
@@ -291,7 +342,7 @@ components:
       additionalProperties: false
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
-        description: { type: string, maxLength: 5000 }
+        description: { type: string, maxLength: 10000, description: "Sanitized rich-text HTML (server-side allowlist, never trusts the client)." }
         category: { type: string, maxLength: 100 }
         start_at: { type: string, format: date-time }
         end_at: { type: string, format: date-time }
@@ -299,6 +350,12 @@ components:
         venue_address: { type: string }
         venue_online_url: { type: string, format: uri }
         max_capacity: { type: integer, minimum: 1 }
+        age_restricted: { type: boolean }
+        minimum_age: { type: integer, minimum: 1, description: "Required when age_restricted is true." }
+        poster_image_url: { type: string, format: uri, description: "Obtained from media-service's proxied upload (event_poster purpose)." }
+        poster_thumb_url: { type: string, format: uri }
+        venue_latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        venue_longitude: { type: number, format: double, minimum: -180, maximum: 180 }
 
     UpdateEventRequest:
       type: object
@@ -306,7 +363,7 @@ components:
       additionalProperties: false
       properties:
         title: { type: string, minLength: 1, maxLength: 200 }
-        description: { type: string, maxLength: 5000 }
+        description: { type: string, maxLength: 10000 }
         category: { type: string, maxLength: 100 }
         start_at: { type: string, format: date-time }
         end_at: { type: string, format: date-time }
@@ -314,6 +371,12 @@ components:
         venue_address: { type: string }
         venue_online_url: { type: string, format: uri }
         max_capacity: { type: integer, minimum: 1 }
+        age_restricted: { type: boolean }
+        minimum_age: { type: integer, minimum: 1 }
+        poster_image_url: { type: string, format: uri }
+        poster_thumb_url: { type: string, format: uri }
+        venue_latitude: { type: number, format: double, minimum: -90, maximum: 90 }
+        venue_longitude: { type: number, format: double, minimum: -180, maximum: 180 }
 
     EventResponse:
       type: object
@@ -356,12 +419,49 @@ components:
           properties:
             set: { type: boolean }
 
+    FinalizeLayoutResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            status: { type: string, enum: [DRAFT, FINALIZED] }
+
+    GeocodeResultObject:
+      type: object
+      properties:
+        display_name: { type: string }
+        latitude: { type: number, format: double }
+        longitude: { type: number, format: double }
+
+    GeocodeResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data:
+          type: object
+          properties:
+            results:
+              type: array
+              items: { $ref: '#/components/schemas/GeocodeResultObject' }
+
+    ReverseGeocodeResponse:
+      type: object
+      required: [success, data]
+      properties:
+        success: { type: boolean, enum: [true] }
+        data: { $ref: '#/components/schemas/GeocodeResultObject' }
+
     AddTicketTypeRequest:
       type: object
       required: [name, price_idr, quota, sale_start_at, sale_end_at, max_per_user]
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
+        code: { type: string, maxLength: 20, description: "Optional; defaults to a deterministic slug of name if omitted." }
         price_idr: { type: integer, format: int64, minimum: 0 }
         quota: { type: integer, minimum: 1 }
         sale_start_at: { type: string, format: date-time }
@@ -381,6 +481,7 @@ components:
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1, maxLength: 200 }
+        code: { type: string, maxLength: 20, description: "Empty leaves the existing code unchanged." }
         price_idr: { type: integer, format: int64, minimum: 0 }
         quota: { type: integer, minimum: 1 }
         sale_start_at: { type: string, format: date-time }
@@ -487,6 +588,10 @@ components:
         row_label: { type: string }
         seat_number: { type: string }
         status: { type: string, enum: [AVAILABLE, LOCKED, SOLD, UNAVAILABLE] }
+        seat_code: { type: string, nullable: true, description: "Set for seats materialized from a SEAT-mode canvas section." }
+        ticket_type_id: { type: string, nullable: true }
+        x: { type: number, format: double, nullable: true }
+        y: { type: number, format: double, nullable: true }
 
     SeatMapResponse:
       type: object
@@ -572,6 +677,8 @@ components:
         checkin_at: { type: string, format: date-time }
         checkin_by: { type: string }
         created_at: { type: string, format: date-time }
+        seat_code: { type: string, nullable: true, description: "Human-readable seat code, snapshotted at issuance (SEAT_MAP tickets)." }
+        sequential_code: { type: string, nullable: true, description: "{ticket_type.code}-{sequence:05d}, snapshotted at issuance (ZONE tickets)." }
 
     TicketResponse:
       type: object
@@ -1363,6 +1470,155 @@ paths:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
         "409":
           description: Event is not in draft state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/events/{id}/layout/finalize:
+    post:
+      operationId: finalizeEventLayout
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Layout finalized — required before publish; triggers ticketing-service seat materialization for SEAT-mode sections (01-backend-enhance.md Item 3d)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FinalizeLayoutResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "403":
+          description: Not the owning organizer
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "409":
+          description: No layout set, or event has zero ticket types
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /media/presigned-upload:
+    post:
+      operationId: presignedUpload
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PresignedUploadRequest' }
+      responses:
+        "200":
+          description: Signed PUT URL for direct-to-bucket upload (03-file-upload-service.md §2) — avatar, identity_document, event_background
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PresignedUploadResponse' }
+        "400":
+          description: Unknown purpose, disallowed content_type, or wrong upload mode for this purpose
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /media/upload:
+    post:
+      operationId: proxiedUpload
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, purpose]
+              properties:
+                file: { type: string, format: binary }
+                purpose: { type: string, enum: [event_poster] }
+      responses:
+        "200":
+          description: Proxied upload with server-side thumbnail generation (03-file-upload-service.md §2) — event_poster only
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProxiedUploadResponse' }
+        "400":
+          description: Missing file, disallowed/spoofed content type, or wrong purpose for this endpoint
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "413":
+          description: File exceeds this purpose's size limit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/geocode:
+    get:
+      operationId: geocodeSearch
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema: { type: string, minLength: 1 }
+      responses:
+        "200":
+          description: Forward geocoding results (01-backend-enhance.md Item 3c) — backend proxies the provider, frontend never calls it directly
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GeocodeResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /organizer/geocode/reverse:
+    get:
+      operationId: geocodeReverse
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema: { type: number, format: double }
+        - name: lng
+          in: query
+          required: true
+          schema: { type: number, format: double }
+      responses:
+        "200":
+          description: Reverse geocoding result
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReverseGeocodeResponse' }
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        "404":
+          description: No match for the given coordinates
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }

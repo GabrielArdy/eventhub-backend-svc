@@ -1,6 +1,6 @@
 -- name: InsertEvent :one
-INSERT INTO events (org_id, title, description, category, start_at, end_at, venue_type, venue_address, venue_online_url, max_capacity, status, fee_bearer, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+INSERT INTO events (org_id, title, description, category, start_at, end_at, venue_type, venue_address, venue_online_url, max_capacity, status, fee_bearer, age_restricted, minimum_age, poster_image_url, poster_thumb_url, venue_latitude, venue_longitude, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 RETURNING *;
 
 -- name: UpdateEvent :exec
@@ -16,7 +16,13 @@ UPDATE events SET
     max_capacity = $10,
     status = $11,
     cancel_reason = $12,
-    updated_at = $13
+    age_restricted = $13,
+    minimum_age = $14,
+    poster_image_url = $15,
+    poster_thumb_url = $16,
+    venue_latitude = $17,
+    venue_longitude = $18,
+    updated_at = $19
 WHERE id = $1;
 
 -- name: GetEventByID :one

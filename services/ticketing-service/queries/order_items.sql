@@ -1,6 +1,6 @@
 -- name: InsertOrderItem :exec
-INSERT INTO order_items (order_id, ticket_type_id, quantity, unit_price_idr, subtotal_idr, seat_id)
-VALUES ($1, $2, $3, $4, $5, $6);
+INSERT INTO order_items (order_id, ticket_type_id, quantity, unit_price_idr, subtotal_idr, seat_id, ticket_type_code)
+VALUES ($1, $2, $3, $4, $5, $6, $7);
 
 -- name: ListOrderItemsByOrderID :many
 SELECT * FROM order_items WHERE order_id = $1;

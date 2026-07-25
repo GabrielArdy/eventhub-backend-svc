@@ -34,6 +34,24 @@ type Seat struct {
 	Status          SeatStatus
 	LockedByOrderID *string
 	LockedUntil     *time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// SeatCode/TicketTypeID/X/Y are populated by the async
+	// EventLayoutFinalized consumer for seats materialized from a
+	// SEAT-mode canvas section (01-backend-enhance.md Item 3d) — nil for
+	// seats materialized via the legacy row/number JSON path.
+	SeatCode     *string
+	TicketTypeID *string
+	X            *float64
+	Y            *float64
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// DisplayCode returns SeatCode if the canvas supplied one, otherwise a
+// deterministic fallback derived from row/number — used when snapshotting
+// a ticket's seat_code at issuance (Item 2a).
+func (s *Seat) DisplayCode() string {
+	if s.SeatCode != nil && *s.SeatCode != "" {
+		return *s.SeatCode
+	}
+	return s.RowLabel + "-" + s.SeatNumber
 }

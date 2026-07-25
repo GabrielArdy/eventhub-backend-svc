@@ -30,6 +30,12 @@ type UpdateEventInput struct {
 	VenueAddress   string
 	VenueOnlineURL string
 	MaxCapacity    int
+	AgeRestricted  bool
+	MinimumAge     *int
+	PosterImageURL *string
+	PosterThumbURL *string
+	VenueLatitude  *float64
+	VenueLongitude *float64
 }
 
 // Execute implements FR-ORG-007's hard edit-lock: schedule/venue mutations
@@ -58,7 +64,10 @@ func (uc *UpdateEventUseCase) Execute(ctx context.Context, in UpdateEventInput) 
 	if err != nil {
 		return nil, &apperrors.ValidationError{Field: "venue", Message: "address is required for OFFLINE, online_url is required for ONLINE"}
 	}
-	event.UpdateDetails(in.Title, in.Description, in.Category, schedule, venue, in.MaxCapacity, now)
+	event.UpdateDetails(in.Title, domain.SanitizeDescription(in.Description), in.Category, schedule, venue, in.MaxCapacity, now)
+	event.SetAgeRestriction(in.AgeRestricted, in.MinimumAge, now)
+	event.SetPosterImages(in.PosterImageURL, in.PosterThumbURL, now)
+	event.SetVenueCoordinates(in.VenueLatitude, in.VenueLongitude, now)
 	if err := uc.events.Save(ctx, event); err != nil {
 		return nil, err
 	}

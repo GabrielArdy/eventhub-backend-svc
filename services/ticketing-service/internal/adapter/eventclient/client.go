@@ -37,8 +37,10 @@ func (c *Client) GetEvent(ctx context.Context, eventID string) (*port.EventInfo,
 	}
 	e := resp.GetEvent()
 	info := &port.EventInfo{
-		Status:      e.GetStatus(),
-		TicketTypes: make(map[string]port.TicketTypeInfo, len(e.GetTicketTypes())),
+		Status:        e.GetStatus(),
+		TicketTypes:   make(map[string]port.TicketTypeInfo, len(e.GetTicketTypes())),
+		AgeRestricted: e.GetAgeRestricted(),
+		MinimumAge:    int(e.GetMinimumAge()),
 	}
 	if layout := e.GetLayout(); layout != nil {
 		info.LayoutType = layout.GetType()
@@ -51,6 +53,7 @@ func (c *Client) GetEvent(ctx context.Context, eventID string) (*port.EventInfo,
 			Active:      tt.GetActive(),
 			SaleStartAt: tt.GetSaleStartAt().AsTime(),
 			SaleEndAt:   tt.GetSaleEndAt().AsTime(),
+			Code:        tt.GetCode(),
 		}
 	}
 	return info, nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,6 +47,7 @@ func (uc *ConfirmOrderPaidUseCase) Execute(ctx context.Context, orderID string) 
 		return translateDomainErr(err)
 	}
 
+	seatIDs := make([]domain.SeatID, 0)
 	for _, item := range order.Items {
 		if item.SeatID == nil {
 			continue
@@ -54,9 +56,27 @@ func (uc *ConfirmOrderPaidUseCase) Execute(ctx context.Context, orderID string) 
 			return err
 		}
 		_ = uc.pub.Publish(ctx, domain.SeatMarkedSold{EventID: order.EventID, SeatID: *item.SeatID, OrderID: string(order.ID)})
+		seatIDs = append(seatIDs, domain.SeatID(*item.SeatID))
 	}
 
-	tickets := buildTickets(order, now, uc.qrSigner)
+	// Item 2a: seat_code is snapshotted onto the ticket at issuance, never a
+	// live join — fetch the locked Seats' codes once here rather than at
+	// read time.
+	seatCodes := make(map[string]string, len(seatIDs))
+	if len(seatIDs) > 0 {
+		seats, err := uc.seats.FindByIDs(ctx, seatIDs)
+		if err != nil {
+			return err
+		}
+		for _, s := range seats {
+			seatCodes[string(s.ID)] = s.DisplayCode()
+		}
+	}
+
+	tickets, err := buildTickets(ctx, order, now, uc.qrSigner, uc.tickets, seatCodes)
+	if err != nil {
+		return err
+	}
 	if err := uc.tickets.InsertBatch(ctx, tickets); err != nil {
 		return err
 	}
@@ -96,15 +116,30 @@ func hashQRToken(token string) string {
 // always carry Quantity==1 (one item per seat, established at
 // CreateOrderUseCase), so this naturally produces one ticket per seat; a
 // ZONE OrderItem with Quantity>1 produces that many tickets, each with its
-// own signed QR token.
-func buildTickets(order *domain.Order, now time.Time, qrSigner port.TicketQRSigner) []*domain.Ticket {
-	tickets := make([]*domain.Ticket, 0)
+// own signed QR token. seat_code is snapshotted from seatCodes (SEAT_MAP);
+// sequential_code is minted per-unit from the ticket type's atomic counter
+// (ZONE) — {ticket_type.code}-{sequence:05d} (01-backend-enhance.md Item 2a).
+func buildTickets(ctx context.Context, order *domain.Order, now time.Time, qrSigner port.TicketQRSigner, tickets port.TicketRepository, seatCodes map[string]string) ([]*domain.Ticket, error) {
+	result := make([]*domain.Ticket, 0)
 	for _, item := range order.Items {
 		for i := 0; i < item.Quantity; i++ {
 			ticketID := domain.TicketID(uuid.New().String())
 			qrToken := qrSigner.Sign(string(ticketID), now)
-			tickets = append(tickets, domain.NewTicket(ticketID, string(order.ID), order.UserID, item.TicketTypeID, item.SeatID, qrToken, now))
+			t := domain.NewTicket(ticketID, string(order.ID), order.UserID, item.TicketTypeID, item.SeatID, qrToken, now)
+			if item.SeatID != nil {
+				if code, ok := seatCodes[*item.SeatID]; ok {
+					t.SeatCode = &code
+				}
+			} else {
+				seq, err := tickets.NextSequentialNumber(ctx, string(item.TicketTypeID))
+				if err != nil {
+					return nil, err
+				}
+				code := fmt.Sprintf("%s-%05d", item.TicketTypeCode, seq)
+				t.SequentialCode = &code
+			}
+			result = append(result, t)
 		}
 	}
-	return tickets
+	return result, nil
 }

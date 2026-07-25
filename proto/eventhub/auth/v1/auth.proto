@@ -39,6 +39,11 @@ service AuthService {
 
   rpc UpdateMe(UpdateMeRequest) returns (UpdateMeResponse);
 
+  // GetUserBirthInfo is called M2M by ticketing-service at order-creation
+  // time to enforce age-restricted events (01-backend-enhance.md Item 1b).
+  // No ownership check — mirrors event-service's GetPublicEvent pattern.
+  rpc GetUserBirthInfo(GetUserBirthInfoRequest) returns (GetUserBirthInfoResponse);
+
   // UnlockAccount is called exclusively by admin-service, which conforms
   // entirely to auth-service's existing operations (FR-ADM-002,
   // 05-domain-driven-design.md §6 Conformist pattern).
@@ -52,10 +57,14 @@ service AuthService {
 }
 
 message RegisterRequest {
-  string full_name = 1;
+  string full_name = 1 [deprecated = true]; // superseded by first_name/middle_name/last_name; ignored server-side
   string email = 2;
   string password = 3;
   string role = 4; // END_USER | ORGANIZER
+  string first_name = 5;
+  string middle_name = 6; // optional
+  string last_name = 7;
+  google.protobuf.Timestamp date_of_birth = 8; // date-only semantics; optional
 }
 
 message RegisterResponse {
@@ -127,24 +136,42 @@ message GetMeRequest {
 
 message GetMeResponse {
   string user_id = 1;
-  string full_name = 2;
+  string full_name = 2; // server-computed from first/middle/last_name
   string email = 3;
   string role = 4;
   string avatar_url = 5;
   bool email_verified = 6;
   google.protobuf.Timestamp created_at = 7;
+  string first_name = 8;
+  string middle_name = 9;
+  string last_name = 10;
+  google.protobuf.Timestamp date_of_birth = 11;
+  bool name_confirmed = 12;
 }
 
 message UpdateMeRequest {
   string user_id = 1;
-  string full_name = 2;
+  string full_name = 2 [deprecated = true]; // superseded by first_name/middle_name/last_name; ignored server-side
   string avatar_url = 3;
+  string first_name = 4;
+  string middle_name = 5;
+  string last_name = 6;
+  google.protobuf.Timestamp date_of_birth = 7;
 }
 
 message UpdateMeResponse {
   string user_id = 1;
   string full_name = 2;
   string avatar_url = 3;
+}
+
+message GetUserBirthInfoRequest {
+  string user_id = 1;
+}
+
+message GetUserBirthInfoResponse {
+  google.protobuf.Timestamp date_of_birth = 1;
+  bool has_date_of_birth = 2;
 }
 
 message UnlockAccountRequest {

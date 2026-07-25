@@ -29,6 +29,15 @@ func (PublishValidationPolicy) Check(e *Event) error {
 	if float64(totalQuota) > float64(e.MaxCapacity)*CapacityBufferRatio {
 		return ErrCapacityExceeded
 	}
+	if e.AgeRestricted && (e.MinimumAge == nil || *e.MinimumAge <= 0) {
+		return ErrAgeRestrictionInvalid
+	}
+	if e.Venue.Type == VenueOffline && (e.VenueLatitude == nil || e.VenueLongitude == nil) {
+		return ErrVenueCoordinatesRequired
+	}
+	if e.Layout == nil || e.Layout.Status != LayoutStatusFinalized {
+		return ErrLayoutNotFinalized
+	}
 	return nil
 }
 

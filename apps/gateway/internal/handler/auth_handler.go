@@ -12,6 +12,7 @@ import (
 	"github.com/labstack/echo/v4"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	authv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/auth/v1"
 
@@ -31,12 +32,20 @@ func NewAuthHandler(auth *grpcclient.AuthServiceClient) *AuthHandler {
 }
 
 func (h *AuthHandler) RegisterUser(ctx context.Context, request generated.RegisterUserRequestObject) (generated.RegisterUserResponseObject, error) {
-	resp, err := h.auth.Register(ctx, &authv1.RegisterRequest{
-		FullName: request.Body.FullName,
-		Email:    string(request.Body.Email),
-		Password: request.Body.Password,
-		Role:     string(request.Body.Role),
-	})
+	req := &authv1.RegisterRequest{
+		FirstName: request.Body.FirstName,
+		LastName:  request.Body.LastName,
+		Email:     string(request.Body.Email),
+		Password:  request.Body.Password,
+		Role:      string(request.Body.Role),
+	}
+	if request.Body.MiddleName != nil {
+		req.MiddleName = *request.Body.MiddleName
+	}
+	if request.Body.DateOfBirth != nil {
+		req.DateOfBirth = timestamppb.New(request.Body.DateOfBirth.Time)
+	}
+	resp, err := h.auth.Register(ctx, req)
 	if err != nil {
 		apiErr := mapGRPCError(err)
 		switch apiErr.HTTPStatus {
@@ -195,8 +204,17 @@ func (h *AuthHandler) GetMe(ctx context.Context, request generated.GetMeRequestO
 func (h *AuthHandler) UpdateMe(ctx context.Context, request generated.UpdateMeRequestObject) (generated.UpdateMeResponseObject, error) {
 	userID, _ := ctx.Value(reqctx.UserIDKey).(string)
 	req := &authv1.UpdateMeRequest{UserId: userID}
-	if request.Body.FullName != nil {
-		req.FullName = *request.Body.FullName
+	if request.Body.FirstName != nil {
+		req.FirstName = *request.Body.FirstName
+	}
+	if request.Body.MiddleName != nil {
+		req.MiddleName = *request.Body.MiddleName
+	}
+	if request.Body.LastName != nil {
+		req.LastName = *request.Body.LastName
+	}
+	if request.Body.DateOfBirth != nil {
+		req.DateOfBirth = timestamppb.New(request.Body.DateOfBirth.Time)
 	}
 	if request.Body.AvatarUrl != nil {
 		req.AvatarUrl = *request.Body.AvatarUrl

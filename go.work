@@ -10,6 +10,7 @@ use (
 	./services/attendance-service
 	./services/reporting-service
 	./services/notification-service
+	./services/media-service
 	./pkg/logger
 	./pkg/telemetry
 	./pkg/config

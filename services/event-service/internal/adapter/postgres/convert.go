@@ -39,6 +39,22 @@ func fromPgTimestamptz(t pgtype.Timestamptz) time.Time {
 	return t.Time
 }
 
+func toInt16Ptr(i *int) *int16 {
+	if i == nil {
+		return nil
+	}
+	v := int16(*i)
+	return &v
+}
+
+func fromInt16Ptr(i *int16) *int {
+	if i == nil {
+		return nil
+	}
+	v := int(*i)
+	return &v
+}
+
 func toInsertEventParams(e *domain.Event) sqlc.InsertEventParams {
 	return sqlc.InsertEventParams{
 		OrgID:          e.OrgID,
@@ -53,6 +69,12 @@ func toInsertEventParams(e *domain.Event) sqlc.InsertEventParams {
 		MaxCapacity:    int32(e.MaxCapacity),
 		Status:         sqlc.EventStatus(e.Status),
 		FeeBearer:      sqlc.FeeBearer(e.FeeBearer),
+		AgeRestricted:  e.AgeRestricted,
+		MinimumAge:     toInt16Ptr(e.MinimumAge),
+		PosterImageUrl: e.PosterImageURL,
+		PosterThumbUrl: e.PosterThumbURL,
+		VenueLatitude:  e.VenueLatitude,
+		VenueLongitude: e.VenueLongitude,
 		CreatedAt:      toPgTimestamptz(e.CreatedAt),
 		UpdatedAt:      toPgTimestamptz(e.UpdatedAt),
 	}
@@ -72,6 +94,12 @@ func toUpdateEventParams(e *domain.Event) sqlc.UpdateEventParams {
 		MaxCapacity:    int32(e.MaxCapacity),
 		Status:         sqlc.EventStatus(e.Status),
 		CancelReason:   e.CancelReason,
+		AgeRestricted:  e.AgeRestricted,
+		MinimumAge:     toInt16Ptr(e.MinimumAge),
+		PosterImageUrl: e.PosterImageURL,
+		PosterThumbUrl: e.PosterThumbURL,
+		VenueLatitude:  e.VenueLatitude,
+		VenueLongitude: e.VenueLongitude,
 		UpdatedAt:      toPgTimestamptz(e.UpdatedAt),
 	}
 }
@@ -92,12 +120,18 @@ func toDomainEvent(row sqlc.Event) *domain.Event {
 			Address:   row.VenueAddress,
 			OnlineURL: row.VenueOnlineUrl,
 		},
-		MaxCapacity:  int(row.MaxCapacity),
-		Status:       domain.EventStatus(row.Status),
-		CancelReason: row.CancelReason,
-		FeeBearer:    domain.FeeBearer(row.FeeBearer),
-		CreatedAt:    fromPgTimestamptz(row.CreatedAt),
-		UpdatedAt:    fromPgTimestamptz(row.UpdatedAt),
+		MaxCapacity:    int(row.MaxCapacity),
+		Status:         domain.EventStatus(row.Status),
+		CancelReason:   row.CancelReason,
+		FeeBearer:      domain.FeeBearer(row.FeeBearer),
+		AgeRestricted:  row.AgeRestricted,
+		MinimumAge:     fromInt16Ptr(row.MinimumAge),
+		PosterImageURL: row.PosterImageUrl,
+		PosterThumbURL: row.PosterThumbUrl,
+		VenueLatitude:  row.VenueLatitude,
+		VenueLongitude: row.VenueLongitude,
+		CreatedAt:      fromPgTimestamptz(row.CreatedAt),
+		UpdatedAt:      fromPgTimestamptz(row.UpdatedAt),
 	}
 }
 
@@ -105,6 +139,7 @@ func toInsertTicketTypeParams(eventID domain.EventID, tt *domain.TicketType) sql
 	return sqlc.InsertTicketTypeParams{
 		EventID:     uuidToPg(string(eventID)),
 		Name:        tt.Name,
+		Code:        tt.Code,
 		PriceIdr:    tt.Price.AmountIDR(),
 		Quota:       int32(tt.Quota),
 		SaleStartAt: toPgTimestamptz(tt.SaleStartAt),
@@ -121,6 +156,7 @@ func toUpdateTicketTypeParams(eventID domain.EventID, tt *domain.TicketType) sql
 		ID:          uuidToPg(string(tt.ID)),
 		EventID:     uuidToPg(string(eventID)),
 		Name:        tt.Name,
+		Code:        tt.Code,
 		PriceIdr:    tt.Price.AmountIDR(),
 		Quota:       int32(tt.Quota),
 		SaleStartAt: toPgTimestamptz(tt.SaleStartAt),
@@ -136,6 +172,7 @@ func toDomainTicketType(row sqlc.TicketType) domain.TicketType {
 	return domain.TicketType{
 		ID:          domain.TicketTypeID(pgToUUID(row.ID)),
 		Name:        row.Name,
+		Code:        row.Code,
 		Price:       price,
 		Quota:       int(row.Quota),
 		QuotaSold:   int(row.QuotaSold),

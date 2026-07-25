@@ -1,7 +1,7 @@
 # Railway Deployment
 
 One GitHub repo (this monorepo), one Railway project, one Railway **service**
-per Dockerfile — 7 backend services + the gateway, each built independently
+per Dockerfile — 8 backend services + the gateway, each built independently
 from the repo root. Postgres, Redis, and NATS run as their own Railway
 resources. This mirrors `deployments/docker/docker-compose.yml` for local
 dev; Railway is the actual deploy target, the elaborate Kubernetes setup in
@@ -38,11 +38,11 @@ dashboard, for each service:
 | Public networking | **gateway only** — generate a domain for it. Backend services get none; they're reached solely via Railway's private network |
 
 Railway's private network resolves each service at
-`<service-name>.railway.internal`. Name the 7 backend Railway services to
+`<service-name>.railway.internal`. Name the 8 backend Railway services to
 match the Docker Compose service names (`auth-service`, `event-service`,
 `ticketing-service`, `payment-service`, `attendance-service`,
-`reporting-service`, `notification-service`) so the `*_SERVICE_ADDR` env vars
-below just work.
+`reporting-service`, `notification-service`, `media-service`) so the
+`*_SERVICE_ADDR`/`MEDIA_SERVICE_URL` env vars below just work.
 
 ## Environment variables
 
@@ -63,6 +63,7 @@ into that service's **Variables** tab (raw editor) in the Railway dashboard:
 | attendance-service | `services/attendance-service/.env.example` |
 | reporting-service | `services/reporting-service/.env.example` |
 | notification-service | `services/notification-service/.env.example` |
+| media-service | `services/media-service/.env.example` |
 | gateway | `apps/gateway/.env.example` |
 
 They use Railway's `${{ServiceName.VAR}}` reference syntax for the shared

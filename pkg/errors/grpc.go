@@ -63,6 +63,18 @@ func ToGRPCStatus(err error) error {
 		return status.Error(codes.FailedPrecondition, "CAPACITY_EXCEEDED")
 	case Is(err, ErrTicketTypeNotFound):
 		return status.Error(codes.NotFound, "TICKET_TYPE_NOT_FOUND")
+	case Is(err, ErrAgeRestrictionInvalid):
+		return status.Error(codes.FailedPrecondition, "INVALID_AGE_RESTRICTION")
+	case Is(err, ErrVenueCoordinatesRequired):
+		return status.Error(codes.FailedPrecondition, "VENUE_COORDINATES_REQUIRED")
+	case Is(err, ErrLayoutNotSet):
+		return status.Error(codes.FailedPrecondition, "LAYOUT_NOT_SET")
+	case Is(err, ErrLayoutNotFinalized):
+		return status.Error(codes.FailedPrecondition, "LAYOUT_NOT_FINALIZED")
+	case Is(err, ErrAgeVerificationRequired):
+		return status.Error(codes.FailedPrecondition, "AGE_VERIFICATION_REQUIRED")
+	case Is(err, ErrUnderage):
+		return status.Error(codes.FailedPrecondition, "AGE_RESTRICTED")
 	case Is(err, ErrNotFound):
 		return status.Error(codes.NotFound, "NOT_FOUND")
 	case Is(err, ErrUnauthorized):

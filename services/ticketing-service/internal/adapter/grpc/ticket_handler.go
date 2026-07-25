@@ -61,5 +61,11 @@ func toProtoTicket(t *domain.Ticket) *ticketingv1.TicketResponse {
 	if t.CheckinBy != nil {
 		resp.CheckinBy = *t.CheckinBy
 	}
+	if t.SeatCode != nil {
+		resp.SeatCode = *t.SeatCode
+	}
+	if t.SequentialCode != nil {
+		resp.SequentialCode = *t.SequentialCode
+	}
 	return resp
 }

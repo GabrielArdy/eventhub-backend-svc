@@ -23,6 +23,7 @@ type UpdateTicketTypeInput struct {
 	TicketTypeID string
 	OrgID        string
 	Name         string
+	Code         string
 	PriceIDR     int64
 	Quota        int
 	SaleStartAt  time.Time
@@ -44,7 +45,7 @@ func (uc *UpdateTicketTypeUseCase) Execute(ctx context.Context, in UpdateTicketT
 		return &apperrors.ValidationError{Field: "price_idr", Message: "cannot be negative"}
 	}
 	now := uc.clock.Now()
-	if err := event.UpdateTicketType(domain.TicketTypeID(in.TicketTypeID), in.Name, price, in.Quota, in.SaleStartAt, in.SaleEndAt, in.MaxPerUser, in.Active, now); err != nil {
+	if err := event.UpdateTicketType(domain.TicketTypeID(in.TicketTypeID), in.Name, in.Code, price, in.Quota, in.SaleStartAt, in.SaleEndAt, in.MaxPerUser, in.Active, now); err != nil {
 		return translateDomainErr(err)
 	}
 	return uc.events.Save(ctx, event)

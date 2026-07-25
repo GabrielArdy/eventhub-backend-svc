@@ -4,7 +4,7 @@
 # (06-monorepo-structure.md §3.7) — order matters for migrate-all-down:
 # reversed from migrate-all-up so a service isn't torn down before
 # whatever depends on it.
-SERVICES := auth-service event-service ticketing-service payment-service attendance-service reporting-service notification-service
+SERVICES := auth-service event-service ticketing-service payment-service attendance-service reporting-service notification-service media-service
 
 # Services with dev seed data (scripts/seed.sh). Deliberately a subset of
 # SERVICES: no order/payment data is ever seeded, so ticketing-service and

@@ -17,4 +17,11 @@ var (
 	ErrEventIncomplete    = errors.New("event is missing required fields or has no active ticket type")
 	ErrCapacityExceeded   = errors.New("ticket quota exceeds venue capacity buffer")
 	ErrTicketTypeNotFound = errors.New("ticket type not found")
+
+	ErrAgeRestrictionInvalid    = errors.New("age-restricted events require a minimum_age greater than zero")
+	ErrVenueCoordinatesRequired = errors.New("offline venues require latitude/longitude before publish")
+	ErrLayoutNotSet             = errors.New("event has no layout to finalize")
+	ErrLayoutNotFinalized       = errors.New("event layout must be finalized before publish")
+	ErrInvalidSectionMode       = errors.New("layout section mode must be SEAT or ZONE")
+	ErrSeatModeSectionEmpty     = errors.New("SEAT-mode layout sections must declare at least one seat")
 )

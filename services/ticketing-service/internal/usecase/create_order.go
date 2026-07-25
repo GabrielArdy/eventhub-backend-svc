@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -13,14 +14,15 @@ import (
 type CreateOrderUseCase struct {
 	orders     port.OrderRepository
 	events     port.EventServiceClient
+	auth       port.AuthServiceClient
 	seats      port.SeatRepository
 	seatLocker *SeatLocker
 	pub        port.EventPublisher
 	clock      port.Clock
 }
 
-func NewCreateOrderUseCase(orders port.OrderRepository, events port.EventServiceClient, seats port.SeatRepository, seatLocker *SeatLocker, pub port.EventPublisher, clock port.Clock) *CreateOrderUseCase {
-	return &CreateOrderUseCase{orders: orders, events: events, seats: seats, seatLocker: seatLocker, pub: pub, clock: clock}
+func NewCreateOrderUseCase(orders port.OrderRepository, events port.EventServiceClient, auth port.AuthServiceClient, seats port.SeatRepository, seatLocker *SeatLocker, pub port.EventPublisher, clock port.Clock) *CreateOrderUseCase {
+	return &CreateOrderUseCase{orders: orders, events: events, auth: auth, seats: seats, seatLocker: seatLocker, pub: pub, clock: clock}
 }
 
 type CreateOrderItemInput struct {
@@ -64,6 +66,22 @@ func (uc *CreateOrderUseCase) Execute(ctx context.Context, in CreateOrderInput) 
 	}
 	isSeatMap := eventInfo.LayoutType == "SEAT_MAP"
 
+	// Item 1b/3a: age-restricted events require a verified date of birth
+	// meeting the event's minimum_age, checked once per order rather than
+	// once per item — the restriction is on the buyer, not the ticket type.
+	if eventInfo.AgeRestricted {
+		birthInfo, err := uc.auth.GetUserBirthInfo(ctx, in.UserID)
+		if err != nil {
+			return nil, err
+		}
+		if !birthInfo.HasDateOfBirth {
+			return nil, apperrors.ErrAgeVerificationRequired
+		}
+		if ageInYears(*birthInfo.DateOfBirth, uc.clock.Now()) < eventInfo.MinimumAge {
+			return nil, apperrors.ErrUnderage
+		}
+	}
+
 	now := uc.clock.Now()
 	orderItems := make([]domain.OrderItem, 0, len(in.Items))
 	for _, item := range in.Items {
@@ -95,19 +113,21 @@ func (uc *CreateOrderUseCase) Execute(ctx context.Context, in CreateOrderInput) 
 			for _, sid := range item.SeatIDs {
 				seatID := sid
 				orderItems = append(orderItems, domain.OrderItem{
-					TicketTypeID: domain.TicketTypeID(item.TicketTypeID),
-					SeatID:       &seatID,
-					Quantity:     1,
-					UnitPrice:    unitPrice,
-					Subtotal:     unitPrice,
+					TicketTypeID:   domain.TicketTypeID(item.TicketTypeID),
+					TicketTypeCode: ttInfo.Code,
+					SeatID:         &seatID,
+					Quantity:       1,
+					UnitPrice:      unitPrice,
+					Subtotal:       unitPrice,
 				})
 			}
 		} else {
 			orderItems = append(orderItems, domain.OrderItem{
-				TicketTypeID: domain.TicketTypeID(item.TicketTypeID),
-				Quantity:     item.Quantity,
-				UnitPrice:    unitPrice,
-				Subtotal:     unitPrice.MultiplyInt(item.Quantity),
+				TicketTypeID:   domain.TicketTypeID(item.TicketTypeID),
+				TicketTypeCode: ttInfo.Code,
+				Quantity:       item.Quantity,
+				UnitPrice:      unitPrice,
+				Subtotal:       unitPrice.MultiplyInt(item.Quantity),
 			})
 		}
 	}
@@ -163,6 +183,17 @@ func (uc *CreateOrderUseCase) Execute(ctx context.Context, in CreateOrderInput) 
 		Total:   order.Pricing.Total.AmountIDR(),
 	})
 	return order, nil
+}
+
+// ageInYears computes a whole-years age as of now — birthday-aware (not
+// just year subtraction), since a buyer whose birthday hasn't happened yet
+// this year is a year younger than the naive calculation would say.
+func ageInYears(birthDate, now time.Time) int {
+	age := now.Year() - birthDate.Year()
+	if now.Month() < birthDate.Month() || (now.Month() == birthDate.Month() && now.Day() < birthDate.Day()) {
+		age--
+	}
+	return age
 }
 
 func (uc *CreateOrderUseCase) releaseInventory(ctx context.Context, isSeatMap bool, items []CreateOrderItemInput) {
