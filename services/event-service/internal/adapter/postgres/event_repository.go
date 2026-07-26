@@ -186,7 +186,15 @@ func (r *EventRepository) FindPublished(ctx context.Context, category string, fr
 	}
 	events := make([]*domain.Event, 0, len(rows))
 	for _, row := range rows {
-		events = append(events, toDomainEvent(row))
+		event := toDomainEvent(row)
+		ttRows, err := r.queries.ListTicketTypesByEventID(ctx, row.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, ttRow := range ttRows {
+			event.TicketTypes = append(event.TicketTypes, toDomainTicketType(ttRow))
+		}
+		events = append(events, event)
 	}
 	return events, total, nil
 }
@@ -210,7 +218,15 @@ func (r *EventRepository) FindByOrgID(ctx context.Context, orgID string, page, p
 	}
 	events := make([]*domain.Event, 0, len(rows))
 	for _, row := range rows {
-		events = append(events, toDomainEvent(row))
+		event := toDomainEvent(row)
+		ttRows, err := r.queries.ListTicketTypesByEventID(ctx, row.ID)
+		if err != nil {
+			return nil, 0, err
+		}
+		for _, ttRow := range ttRows {
+			event.TicketTypes = append(event.TicketTypes, toDomainTicketType(ttRow))
+		}
+		events = append(events, event)
 	}
 	return events, total, nil
 }

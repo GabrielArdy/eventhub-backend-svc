@@ -16,8 +16,8 @@ fi
 cd "$(dirname "$0")/.."
 
 DB_NAME="eventhub_$(echo "$SERVICE" | sed 's/-service$//')"
-DB_URL_PREFIX="postgresql://postgres:postgres@localhost:5432/"
-DATABASE_URL="${DB_URL_PREFIX}${DB_NAME}?sslmode=disable"
+DB_URL_PREFIX="http://localhost:5432/${DB_NAME}"
+DATABASE_URL="${DB_URL_PREFIX}?sslmode=disable"
 
 case "$SERVICE" in
     auth-service|event-service)
