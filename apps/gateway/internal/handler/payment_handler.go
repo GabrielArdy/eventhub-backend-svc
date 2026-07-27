@@ -24,10 +24,15 @@ func NewPaymentHandler(payments *grpcclient.PaymentServiceClient) *PaymentHandle
 
 func (h *PaymentHandler) InitiatePayment(ctx context.Context, request generated.InitiatePaymentRequestObject) (generated.InitiatePaymentResponseObject, error) {
 	body := request.Body
+	var channel string
+	if body.Channel != nil {
+		channel = string(*body.Channel)
+	}
 	resp, err := h.payments.InitiatePayment(ctx, &paymentv1.InitiatePaymentRequest{
 		OrderId: body.OrderId,
 		UserId:  userIDFromCtx(ctx),
 		Method:  string(body.Method),
+		Channel: channel,
 	})
 	if err != nil {
 		apiErr := mapGRPCError(err)
@@ -213,6 +218,7 @@ func toPaymentObject(p *paymentv1.PaymentResponse) generated.PaymentObject {
 		OrderId:        strPtr(p.GetOrderId()),
 		Status:         &status,
 		Method:         &method,
+		Channel:        strPtr(p.GetChannel()),
 		SubtotalIdr:    int64Ptr(p.GetSubtotalIdr()),
 		PlatformFeeIdr: int64Ptr(p.GetPlatformFeeIdr()),
 		GatewayFeeIdr:  int64Ptr(p.GetGatewayFeeIdr()),

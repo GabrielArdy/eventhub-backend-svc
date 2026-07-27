@@ -24,6 +24,9 @@ type InitiatePaymentInput struct {
 	OrderID string
 	UserID  string
 	Method  string
+	// Channel is optional — empty means domain.DefaultChannelFor(method), preserving prior
+	// behavior (BCA / GoPay) for any caller that doesn't send it yet.
+	Channel string
 }
 
 // Execute implements FR-PAY-001: validates the order is PENDING_PAYMENT
@@ -43,6 +46,13 @@ func (uc *InitiatePaymentUseCase) Execute(ctx context.Context, in InitiatePaymen
 		return nil, &apperrors.ValidationError{Field: "method", Message: "credit card is not yet supported — use BANK_TRANSFER or EWALLET"}
 	default:
 		return nil, &apperrors.ValidationError{Field: "method", Message: "must be BANK_TRANSFER, EWALLET, or CREDIT_CARD"}
+	}
+
+	channel := domain.PaymentChannel(in.Channel)
+	if channel == "" {
+		channel = domain.DefaultChannelFor(method)
+	} else if !domain.ValidChannelForMethod(method, channel) {
+		return nil, &apperrors.ValidationError{Field: "channel", Message: "channel does not match method"}
 	}
 
 	orderInfo, err := uc.orders.GetOrder(ctx, in.OrderID, in.UserID)
@@ -78,15 +88,15 @@ func (uc *InitiatePaymentUseCase) Execute(ctx context.Context, in InitiatePaymen
 
 	var instructions domain.GatewayInstructions
 	if method == domain.MethodBankTransfer {
-		instructions, err = uc.gateway.CreateVirtualAccount(ctx, in.OrderID, fees.NetAmount.AmountIDR())
+		instructions, err = uc.gateway.CreateVirtualAccount(ctx, in.OrderID, fees.NetAmount.AmountIDR(), channel)
 	} else {
-		instructions, err = uc.gateway.CreateEwallet(ctx, in.OrderID, fees.NetAmount.AmountIDR())
+		instructions, err = uc.gateway.CreateEwallet(ctx, in.OrderID, fees.NetAmount.AmountIDR(), channel)
 	}
 	if err != nil {
 		return nil, err
 	}
 
-	payment := domain.NewPayment(in.OrderID, orderInfo.EventID, in.UserID, method, fees, instructions, uc.clock.Now())
+	payment := domain.NewPayment(in.OrderID, orderInfo.EventID, in.UserID, method, channel, fees, instructions, uc.clock.Now())
 	if err := uc.payments.Insert(ctx, payment); err != nil {
 		return nil, err
 	}

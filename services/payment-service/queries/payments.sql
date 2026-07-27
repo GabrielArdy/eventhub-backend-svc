@@ -1,6 +1,6 @@
 -- name: InsertPayment :one
-INSERT INTO payments (order_id, event_id, user_id, method, status, idempotency_key, subtotal_idr, platform_fee_idr, gateway_fee_idr, total_idr, va_number, bank_code, redirect_url, expires_at, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+INSERT INTO payments (order_id, event_id, user_id, method, status, idempotency_key, subtotal_idr, platform_fee_idr, gateway_fee_idr, total_idr, va_number, bank_code, redirect_url, channel, expires_at, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
 RETURNING *;
 
 -- name: UpdatePaymentStatus :exec

@@ -79,37 +79,65 @@ type chargeResponse struct {
 	Actions       []chargeAction `json:"actions"`
 }
 
-// CreateVirtualAccount charges a BCA virtual account (BR-PAY-001's
-// BANK_TRANSFER method). Bank choice is hardcoded to BCA — letting the
-// buyer pick a bank is a separate feature, not part of this pass.
-func (c *Client) CreateVirtualAccount(ctx context.Context, paymentRef string, amountIDR int64) (domain.GatewayInstructions, error) {
+// bankTransferChannels maps our PaymentChannel to Midtrans's lowercase bank_transfer.bank
+// value (docs.midtrans.com/docs/core-api-bank-transfer) — BCA/BNI/BRI/PERMATA all use the
+// same payment_type="bank_transfer" charge shape, differing only in this field. Previously
+// this was hardcoded to "bca" — see git history / IMPLEMENTATION_PROGRESS_TRACK.md.
+var bankTransferChannels = map[domain.PaymentChannel]string{
+	domain.ChannelBCA:     "bca",
+	domain.ChannelBNI:     "bni",
+	domain.ChannelBRI:     "bri",
+	domain.ChannelPermata: "permata",
+}
+
+// ewalletPaymentTypes maps our PaymentChannel to Midtrans's Core API payment_type for
+// e-wallets — GOPAY and SHOPEEPAY are each their own top-level payment_type (not a shared
+// "ewallet" type with a sub-field, unlike bank_transfer).
+var ewalletPaymentTypes = map[domain.PaymentChannel]string{
+	domain.ChannelGopay:     "gopay",
+	domain.ChannelShopeepay: "shopeepay",
+}
+
+// CreateVirtualAccount charges a bank_transfer VA for the given channel (BR-PAY-001's
+// BANK_TRANSFER method). Caller (InitiatePaymentUseCase) has already validated channel
+// belongs to this method via domain.ValidChannelForMethod — an unrecognized channel here
+// means that guard was bypassed, so it's a real error, not a fallback-to-default situation.
+func (c *Client) CreateVirtualAccount(ctx context.Context, paymentRef string, amountIDR int64, channel domain.PaymentChannel) (domain.GatewayInstructions, error) {
+	bank, ok := bankTransferChannels[channel]
+	if !ok {
+		return domain.GatewayInstructions{}, fmt.Errorf("midtrans: unsupported bank_transfer channel %q", channel)
+	}
 	resp, err := c.charge(ctx, chargeRequest{
 		PaymentType:        "bank_transfer",
 		TransactionDetails: transactionDetails{OrderID: paymentRef, GrossAmount: amountIDR},
-		BankTransfer:       &bankTransferDetail{Bank: "bca"},
+		BankTransfer:       &bankTransferDetail{Bank: bank},
 	})
 	if err != nil {
 		return domain.GatewayInstructions{}, err
 	}
-	var vaNum, bank string
+	var vaNum, bankCode string
 	if len(resp.VANumbers) > 0 {
 		vaNum = resp.VANumbers[0].VANumber
-		bank = strings.ToUpper(resp.VANumbers[0].Bank)
+		bankCode = strings.ToUpper(resp.VANumbers[0].Bank)
 	}
 	return domain.GatewayInstructions{
 		GatewayTxnID: resp.TransactionID,
 		VANumber:     vaNum,
-		BankCode:     bank,
+		BankCode:     bankCode,
 	}, nil
 }
 
-// CreateEwallet charges via GoPay, which Midtrans's Core API returns as
-// both a deeplink (for a buyer already on their phone) and a QR image URL
-// (for scanning from a desktop checkout) — prefer the deeplink since
-// GatewayInstructions only has one RedirectURL field to populate.
-func (c *Client) CreateEwallet(ctx context.Context, paymentRef string, amountIDR int64) (domain.GatewayInstructions, error) {
+// CreateEwallet charges via the given e-wallet channel, each returned by Midtrans's Core API
+// as both a deeplink (for a buyer already on their phone) and a QR image URL (for scanning
+// from a desktop checkout) — prefer the deeplink since GatewayInstructions only has one
+// RedirectURL field to populate.
+func (c *Client) CreateEwallet(ctx context.Context, paymentRef string, amountIDR int64, channel domain.PaymentChannel) (domain.GatewayInstructions, error) {
+	paymentType, ok := ewalletPaymentTypes[channel]
+	if !ok {
+		return domain.GatewayInstructions{}, fmt.Errorf("midtrans: unsupported ewallet channel %q", channel)
+	}
 	resp, err := c.charge(ctx, chargeRequest{
-		PaymentType:        "gopay",
+		PaymentType:        paymentType,
 		TransactionDetails: transactionDetails{OrderID: paymentRef, GrossAmount: amountIDR},
 	})
 	if err != nil {

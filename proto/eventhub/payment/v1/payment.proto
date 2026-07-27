@@ -56,6 +56,10 @@ message InitiatePaymentRequest {
   string order_id = 1;
   string user_id = 2;
   string method = 3; // BANK_TRANSFER | EWALLET | CREDIT_CARD
+  // Optional. BANK_TRANSFER: BCA|BNI|BRI|PERMATA (default BCA). EWALLET:
+  // GOPAY|SHOPEEPAY (default GOPAY). Empty string means "use the default
+  // for the method" — validated against the method in InitiatePaymentUseCase.
+  string channel = 4;
 }
 
 message GetPaymentRequest {
@@ -77,6 +81,7 @@ message PaymentResponse {
   string redirect_url = 11;
   google.protobuf.Timestamp expires_at = 12;
   google.protobuf.Timestamp created_at = 13;
+  string channel = 14; // the actual channel charged (e.g. BCA, GOPAY)
 }
 
 message ProcessWebhookRequest {

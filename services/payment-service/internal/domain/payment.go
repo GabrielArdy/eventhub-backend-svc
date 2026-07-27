@@ -22,6 +22,41 @@ const (
 	MethodCreditCard   PaymentMethod = "CREDIT_CARD"
 )
 
+// PaymentChannel is the specific gateway channel within a method — multi-bank VA / multi-
+// ewallet selection (previously bank_transfer was hardcoded to BCA and ewallet only ever
+// charged GoPay, see adapter/midtrans/client.go's history).
+type PaymentChannel string
+
+const (
+	ChannelBCA       PaymentChannel = "BCA"
+	ChannelBNI       PaymentChannel = "BNI"
+	ChannelBRI       PaymentChannel = "BRI"
+	ChannelPermata   PaymentChannel = "PERMATA"
+	ChannelGopay     PaymentChannel = "GOPAY"
+	ChannelShopeepay PaymentChannel = "SHOPEEPAY"
+)
+
+// DefaultChannelFor preserves prior behavior for any caller that omits channel.
+func DefaultChannelFor(method PaymentMethod) PaymentChannel {
+	if method == MethodBankTransfer {
+		return ChannelBCA
+	}
+	return ChannelGopay
+}
+
+// ValidChannelForMethod rejects a channel/method mismatch (e.g. GOPAY with BANK_TRANSFER)
+// before ever reaching the gateway adapter.
+func ValidChannelForMethod(method PaymentMethod, channel PaymentChannel) bool {
+	switch method {
+	case MethodBankTransfer:
+		return channel == ChannelBCA || channel == ChannelBNI || channel == ChannelBRI || channel == ChannelPermata
+	case MethodEwallet:
+		return channel == ChannelGopay || channel == ChannelShopeepay
+	default:
+		return false
+	}
+}
+
 // TTL per method (BR-PAY-001).
 const (
 	BankTransferTTL = 60 * time.Minute
@@ -55,6 +90,7 @@ type Payment struct {
 	EventID        string // fetched from ticketing-service's OrderInfo at initiation — needed by reporting-service to attribute revenue to an event
 	UserID         string
 	Method         PaymentMethod
+	Channel        PaymentChannel
 	Status         PaymentStatus
 	IdempotencyKey string
 	Fees           FeeBreakdown
@@ -64,12 +100,13 @@ type Payment struct {
 	UpdatedAt      time.Time
 }
 
-func NewPayment(orderID, eventID, userID string, method PaymentMethod, fees FeeBreakdown, instructions GatewayInstructions, now time.Time) *Payment {
+func NewPayment(orderID, eventID, userID string, method PaymentMethod, channel PaymentChannel, fees FeeBreakdown, instructions GatewayInstructions, now time.Time) *Payment {
 	return &Payment{
 		OrderID:        orderID,
 		EventID:        eventID,
 		UserID:         userID,
 		Method:         method,
+		Channel:        channel,
 		Status:         StatusWaitingPayment,
 		IdempotencyKey: instructions.GatewayTxnID,
 		Fees:           fees,

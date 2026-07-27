@@ -38,6 +38,7 @@ func (h *PaymentHandler) InitiatePayment(ctx context.Context, req *paymentv1.Ini
 		OrderID: req.GetOrderId(),
 		UserID:  req.GetUserId(),
 		Method:  req.GetMethod(),
+		Channel: req.GetChannel(),
 	})
 	if err != nil {
 		return nil, apperrors.ToGRPCStatus(err)
@@ -140,6 +141,7 @@ func toProtoPayment(p *domain.Payment) *paymentv1.PaymentResponse {
 		OrderId:        p.OrderID,
 		Status:         string(p.Status),
 		Method:         string(p.Method),
+		Channel:        string(p.Channel),
 		SubtotalIdr:    p.Fees.GrossAmount.AmountIDR(),
 		PlatformFeeIdr: p.Fees.PlatformFee.AmountIDR(),
 		GatewayFeeIdr:  p.Fees.GatewayFee.AmountIDR(),

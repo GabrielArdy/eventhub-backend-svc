@@ -612,6 +612,13 @@ components:
       properties:
         order_id: { type: string }
         method: { type: string, enum: [BANK_TRANSFER, EWALLET, CREDIT_CARD] }
+        channel:
+          type: string
+          enum: [BCA, BNI, BRI, PERMATA, GOPAY, SHOPEEPAY]
+          description: >
+            Optional. Must match method's channel family (BCA/BNI/BRI/PERMATA for
+            BANK_TRANSFER, GOPAY/SHOPEEPAY for EWALLET) — a mismatched pair is a 400.
+            Omitted defaults to BCA (BANK_TRANSFER) or GOPAY (EWALLET).
 
     PaymentObject:
       type: object
@@ -620,6 +627,7 @@ components:
         order_id: { type: string }
         status: { type: string, enum: [WAITING_PAYMENT, PAID, FAILED, EXPIRED, REFUNDED] }
         method: { type: string, enum: [BANK_TRANSFER, EWALLET, CREDIT_CARD] }
+        channel: { type: string, description: "The actual channel charged, e.g. BCA, GOPAY." }
         subtotal_idr: { type: integer, format: int64 }
         platform_fee_idr: { type: integer, format: int64 }
         gateway_fee_idr: { type: integer, format: int64 }

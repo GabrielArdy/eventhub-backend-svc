@@ -66,8 +66,8 @@ type EventServiceClient interface {
 // 05-domain-driven-design.md §4) is out of this pass's scope; the only
 // implementation is Midtrans (internal/adapter/midtrans).
 type PaymentGatewayClient interface {
-	CreateVirtualAccount(ctx context.Context, paymentRef string, amountIDR int64) (domain.GatewayInstructions, error)
-	CreateEwallet(ctx context.Context, paymentRef string, amountIDR int64) (domain.GatewayInstructions, error)
+	CreateVirtualAccount(ctx context.Context, paymentRef string, amountIDR int64, channel domain.PaymentChannel) (domain.GatewayInstructions, error)
+	CreateEwallet(ctx context.Context, paymentRef string, amountIDR int64, channel domain.PaymentChannel) (domain.GatewayInstructions, error)
 	// Refund calls the gateway's own refund API (11-payment-module.md §8).
 	// paymentRef is the same order reference passed to
 	// CreateVirtualAccount/CreateEwallet, not the gateway's internal

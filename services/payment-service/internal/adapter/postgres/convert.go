@@ -45,6 +45,7 @@ func toInsertPaymentParams(p *domain.Payment) sqlc.InsertPaymentParams {
 		EventID:        p.EventID,
 		UserID:         p.UserID,
 		Method:         sqlc.PaymentMethod(p.Method),
+		Channel:        string(p.Channel),
 		Status:         sqlc.PaymentStatus(p.Status),
 		IdempotencyKey: p.IdempotencyKey,
 		SubtotalIdr:    p.Fees.GrossAmount.AmountIDR(),
@@ -71,6 +72,7 @@ func toDomainPayment(row sqlc.Payment) *domain.Payment {
 		EventID:        row.EventID,
 		UserID:         row.UserID,
 		Method:         domain.PaymentMethod(row.Method),
+		Channel:        domain.PaymentChannel(row.Channel),
 		Status:         domain.PaymentStatus(row.Status),
 		IdempotencyKey: row.IdempotencyKey,
 		Fees: domain.FeeBreakdown{
