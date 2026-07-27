@@ -37,6 +37,7 @@ func main() {
 			grpcmiddleware.Recovery(),
 			grpcmiddleware.Logging(log),
 		),
+		grpcmiddleware.ServerStatsHandler(),
 	)
 	reportingv1.RegisterReportingServiceServer(server, app.Handler)
 

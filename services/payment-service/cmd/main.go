@@ -92,6 +92,7 @@ func main() {
 			grpcmiddleware.Recovery(),
 			grpcmiddleware.Logging(log),
 		),
+		grpcmiddleware.ServerStatsHandler(),
 	)
 	paymentv1.RegisterPaymentServiceServer(server, app.Handler)
 

@@ -21,7 +21,9 @@ import (
 	"github.com/labstack/echo/v4/middleware"
 
 	"github.com/eventhub-id/eventhub-backend/pkg/config"
+	"github.com/eventhub-id/eventhub-backend/pkg/httpmiddleware"
 	"github.com/eventhub-id/eventhub-backend/pkg/logger"
+	"github.com/eventhub-id/eventhub-backend/pkg/telemetry"
 
 	generated "github.com/eventhub-id/eventhub-backend/apps/gateway/generated/openapi"
 	gatewaynats "github.com/eventhub-id/eventhub-backend/apps/gateway/internal/adapter/nats"
@@ -60,6 +62,9 @@ type Config struct {
 	// carry credentials (cookies/Authorization), and browsers reject a
 	// wildcard Allow-Origin when Allow-Credentials is true.
 	AllowedOrigins []string `env:"CORS_ALLOWED_ORIGINS" envSeparator:"," envDefault:"http://localhost:3000"`
+	// OTLPEndpoint mirrors every backend service's own field (pkg/telemetry.Init) — empty
+	// means tracing stays off rather than failing startup.
+	OTLPEndpoint string `env:"OTLP_ENDPOINT" envDefault:""`
 }
 
 // serverHandler composes every per-resource handler into the single
@@ -86,6 +91,9 @@ func main() {
 
 	log := logger.New("gateway")
 	cfg := config.MustLoad[Config]()
+
+	shutdownTelemetry := telemetry.Init(ctx, "gateway", cfg.OTLPEndpoint)
+	defer shutdownTelemetry(ctx)
 
 	publicKey, err := parseRSAPublicKeyPEM(cfg.JWTPublicKeyPEM)
 	if err != nil {
@@ -160,6 +168,7 @@ func main() {
 	e := echo.New()
 	e.HideBanner = true
 	e.HTTPErrorHandler = envelopeErrorHandler
+	e.Use(httpmiddleware.OTel("gateway"))
 	e.Use(middleware.CORSWithConfig(middleware.CORSConfig{
 		AllowOrigins:     cfg.AllowedOrigins,
 		AllowMethods:     []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete},

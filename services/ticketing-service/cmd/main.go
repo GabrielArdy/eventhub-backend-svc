@@ -67,6 +67,7 @@ func main() {
 			grpcmiddleware.Recovery(),
 			grpcmiddleware.Logging(log),
 		),
+		grpcmiddleware.ServerStatsHandler(),
 	)
 	ticketingv1.RegisterOrderServiceServer(server, app.Handler)
 	ticketingv1.RegisterTicketServiceServer(server, app.TicketHandler)

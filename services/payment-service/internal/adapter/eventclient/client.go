@@ -12,6 +12,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/eventhub-id/eventhub-backend/pkg/grpcmiddleware"
+
 	eventv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/event/v1"
 	"github.com/eventhub-id/eventhub-backend/services/payment-service/internal/port"
 )
@@ -24,7 +26,7 @@ type Client struct {
 var _ port.EventServiceClient = (*Client)(nil)
 
 func Connect(addr string) (*Client, error) {
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpcmiddleware.ClientStatsHandler())
 	if err != nil {
 		return nil, err
 	}

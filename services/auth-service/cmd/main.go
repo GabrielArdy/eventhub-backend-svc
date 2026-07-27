@@ -41,6 +41,7 @@ func main() {
 			grpcmiddleware.Recovery(),
 			grpcmiddleware.Logging(log),
 		),
+		grpcmiddleware.ServerStatsHandler(),
 	)
 	authv1.RegisterAuthServiceServer(server, app.Handler)
 

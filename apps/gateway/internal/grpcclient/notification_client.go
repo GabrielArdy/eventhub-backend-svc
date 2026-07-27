@@ -4,6 +4,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/eventhub-id/eventhub-backend/pkg/grpcmiddleware"
+
 	notificationv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/notification/v1"
 )
 
@@ -13,7 +15,7 @@ type NotificationServiceClient struct {
 }
 
 func NewNotificationServiceClient(addr string) (*NotificationServiceClient, error) {
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpcmiddleware.ClientStatsHandler())
 	if err != nil {
 		return nil, err
 	}

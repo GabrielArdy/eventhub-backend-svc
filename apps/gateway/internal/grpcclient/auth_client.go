@@ -9,6 +9,8 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/eventhub-id/eventhub-backend/pkg/grpcmiddleware"
+
 	authv1 "github.com/eventhub-id/eventhub-backend/proto/eventhub/auth/v1"
 )
 
@@ -18,7 +20,7 @@ type AuthServiceClient struct {
 }
 
 func NewAuthServiceClient(addr string) (*AuthServiceClient, error) {
-	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.NewClient(addr, grpc.WithTransportCredentials(insecure.NewCredentials()), grpcmiddleware.ClientStatsHandler())
 	if err != nil {
 		return nil, err
 	}

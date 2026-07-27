@@ -41,6 +41,7 @@ func main() {
 			grpcmiddleware.Recovery(),
 			grpcmiddleware.Logging(log),
 		),
+		grpcmiddleware.ServerStatsHandler(),
 	)
 	attendancev1.RegisterAttendanceServiceServer(server, app.Handler)
 

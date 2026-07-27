@@ -70,6 +70,7 @@ func main() {
 			grpcmiddleware.Recovery(),
 			grpcmiddleware.Logging(log),
 		),
+		grpcmiddleware.ServerStatsHandler(),
 	)
 	eventv1.RegisterEventServiceServer(server, app.Handler)
 
