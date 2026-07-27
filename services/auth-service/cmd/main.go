@@ -23,7 +23,7 @@ func main() {
 	log := logger.New("auth-service")
 	cfg := internal.LoadConfig()
 
-	shutdownTelemetry := telemetry.Init(ctx, "auth-service", cfg.OTLPEndpoint)
+	shutdownTelemetry := telemetry.Init(ctx, log, "auth-service", cfg.OTLPEndpoint)
 	defer shutdownTelemetry(ctx)
 
 	app, err := internal.BuildApp(ctx, cfg)

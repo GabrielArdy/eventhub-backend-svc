@@ -26,7 +26,7 @@ func main() {
 	log := logger.New("media-service")
 	cfg := internal.LoadConfig()
 
-	shutdownTelemetry := telemetry.Init(ctx, "media-service", cfg.OTLPEndpoint)
+	shutdownTelemetry := telemetry.Init(ctx, log, "media-service", cfg.OTLPEndpoint)
 	defer shutdownTelemetry(ctx)
 
 	app, err := internal.BuildApp(ctx, cfg)

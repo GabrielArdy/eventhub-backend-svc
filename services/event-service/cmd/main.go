@@ -32,7 +32,7 @@ func main() {
 	log := logger.New("event-service")
 	cfg := internal.LoadConfig()
 
-	shutdownTelemetry := telemetry.Init(ctx, "event-service", cfg.OTLPEndpoint)
+	shutdownTelemetry := telemetry.Init(ctx, log, "event-service", cfg.OTLPEndpoint)
 	defer shutdownTelemetry(ctx)
 
 	app, err := internal.BuildApp(ctx, cfg)

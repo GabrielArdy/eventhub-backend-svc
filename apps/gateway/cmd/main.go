@@ -92,7 +92,7 @@ func main() {
 	log := logger.New("gateway")
 	cfg := config.MustLoad[Config]()
 
-	shutdownTelemetry := telemetry.Init(ctx, "gateway", cfg.OTLPEndpoint)
+	shutdownTelemetry := telemetry.Init(ctx, log, "gateway", cfg.OTLPEndpoint)
 	defer shutdownTelemetry(ctx)
 
 	publicKey, err := parseRSAPublicKeyPEM(cfg.JWTPublicKeyPEM)
