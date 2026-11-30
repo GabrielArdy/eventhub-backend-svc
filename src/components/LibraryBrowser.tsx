@@ -1,8 +1,9 @@
 import { useState } from "react";
 import SongList from "./SongList";
 import ScriptureBrowser from "./ScriptureBrowser";
+import ThemeBrowser from "./ThemeBrowser";
 
-type LibraryTab = "songs" | "scripture" | "media" | "presentations";
+type LibraryTab = "songs" | "scripture" | "themes" | "media";
 
 interface LibraryBrowserProps {
   selectedSongId: string | null;
@@ -22,8 +23,8 @@ export default function LibraryBrowser({
   const tabs: { key: LibraryTab; label: string }[] = [
     { key: "songs", label: "Songs" },
     { key: "scripture", label: "Scripture" },
+    { key: "themes", label: "Themes" },
     { key: "media", label: "Media" },
-    { key: "presentations", label: "Slides" },
   ];
 
   return (
@@ -49,18 +50,12 @@ export default function LibraryBrowser({
           />
         )}
         {activeTab === "scripture" && <ScriptureBrowser />}
+        {activeTab === "themes" && <ThemeBrowser />}
         {activeTab === "media" && (
           <div className="placeholder-content">
             <div className="placeholder-icon">&#127910;</div>
             <p>Media Library</p>
             <p className="placeholder-hint">Images, videos, and backgrounds coming in M9</p>
-          </div>
-        )}
-        {activeTab === "presentations" && (
-          <div className="placeholder-content">
-            <div className="placeholder-icon">&#128196;</div>
-            <p>Presentations</p>
-            <p className="placeholder-hint">Slide decks and announcements coming in M5</p>
           </div>
         )}
       </div>

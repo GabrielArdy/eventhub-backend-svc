@@ -10,6 +10,7 @@ use worship_db::Database;
 use worship_planner::{
     CreateServiceItem, CreateServicePlan, PlannerRepository, ServicePlan, ServicePlanSummary,
 };
+use worship_render::{CreateTheme, Theme, ThemeRepository, ThemeSummary};
 use worship_songs::{CreateSong, Song, SongRepository, SongSummary};
 
 struct AppState {
@@ -250,6 +251,60 @@ fn move_service_item(
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn list_themes(state: tauri::State<'_, Arc<AppState>>) -> Result<Vec<ThemeSummary>, String> {
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = ThemeRepository::new(&conn);
+    repo.list_themes().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_theme(state: tauri::State<'_, Arc<AppState>>, id: String) -> Result<Theme, String> {
+    let uuid = Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = ThemeRepository::new(&conn);
+    repo.get_theme(&uuid).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn create_theme(
+    state: tauri::State<'_, Arc<AppState>>,
+    theme: CreateTheme,
+) -> Result<String, String> {
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = ThemeRepository::new(&conn);
+    let id = repo.create_theme(&theme).map_err(|e| e.to_string())?;
+    Ok(id.to_string())
+}
+
+#[tauri::command]
+fn update_theme(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+    theme: CreateTheme,
+) -> Result<(), String> {
+    let uuid = Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = ThemeRepository::new(&conn);
+    repo.update_theme(&uuid, &theme).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_theme(state: tauri::State<'_, Arc<AppState>>, id: String) -> Result<(), String> {
+    let uuid = Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = ThemeRepository::new(&conn);
+    repo.delete_theme(&uuid).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_default_theme(state: tauri::State<'_, Arc<AppState>>, id: String) -> Result<(), String> {
+    let uuid = Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = ThemeRepository::new(&conn);
+    repo.set_default_theme(&uuid).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -277,10 +332,23 @@ pub fn run() {
             add_service_item,
             remove_service_item,
             move_service_item,
+            list_themes,
+            get_theme,
+            create_theme,
+            update_theme,
+            delete_theme,
+            set_default_theme,
         ])
         .setup(|app| {
             let config = AppConfig::default();
             let db = Database::open(&config.database_path).expect("Failed to open database");
+            {
+                let conn = db.conn().expect("Failed to get connection");
+                let theme_repo = ThemeRepository::new(&conn);
+                theme_repo
+                    .seed_defaults()
+                    .expect("Failed to seed default themes");
+            }
             let state = Arc::new(AppState { db });
             app.manage(state);
             let _window = app.get_webview_window("main").unwrap();

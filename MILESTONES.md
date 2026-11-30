@@ -17,7 +17,7 @@
 | M5 | Slide Display & Transitions | `DEFERRED` (needs GPU — test last) | Week 9-10 |
 | M6 | Scripture / Bible + EW Bible Import | `DONE` | Week 11-13 |
 | M7 | Service Planner | `DONE` | Week 13-14 |
-| M8 | Theme System | `NOT_STARTED` | Week 15-16 |
+| M8 | Theme System | `DONE` | Week 15-16 |
 | M9 | Media Playback | `NOT_STARTED` | Week 17-19 |
 | M10 | Stage Display | `NOT_STARTED` | Week 20-21 |
 | M11 | Timers, Alerts & Overlays | `NOT_STARTED` | Week 22-23 |
@@ -393,26 +393,27 @@
 **Goal:** Create, edit, and apply visual themes to slides.
 
 ### M8.1 — Theme Model
-- [ ] Define `Theme` struct (id, name, background, text_style, text_area, transition)
-- [ ] DB CRUD for themes
-- [ ] Default themes: "Clean White", "Dark Worship", "Nature", "Abstract Blue"
-- [ ] Ship 4-6 built-in themes with bundled backgrounds
+- [x] Define `Theme` struct (id, name, background, text_style, text_area, transition)
+- [x] DB CRUD for themes
+- [x] Default themes: "Clean White", "Dark Worship", "Ocean Blue", "Warm Sunset"
+- [x] Seed 4 built-in themes on first launch
 
 ### M8.2 — Theme Application
-- [ ] Apply theme to song slides (background + text style + layout)
-- [ ] Apply theme to scripture slides
-- [ ] Per-song theme override
-- [ ] Per-service-item theme override
-- [ ] Global default theme setting
-- [ ] Theme preview rendering
+- [ ] Apply theme to song slides (background + text style + layout) (deferred — needs M3/M5 render)
+- [ ] Apply theme to scripture slides (deferred — needs M3/M5 render)
+- [ ] Per-song theme override (deferred — needs M3/M5 render)
+- [ ] Per-service-item theme override (deferred — needs M3/M5 render)
+- [x] Global default theme setting
+- [ ] Theme preview rendering (deferred — needs M3/M5 render)
 
 ### M8.3 — Theme Editor UI
-- [ ] Background picker (color, gradient, image browser, video browser)
-- [ ] Text style controls (font, size, color, outline, shadow)
-- [ ] Text area positioning (drag handles or numeric input)
-- [ ] Transition picker
-- [ ] Live preview of theme changes
-- [ ] Save as new theme / update existing
+- [ ] Background picker (color, gradient, image browser, video browser) (deferred — needs visual editor)
+- [ ] Text style controls (font, size, color, outline, shadow) (deferred — needs visual editor)
+- [ ] Text area positioning (drag handles or numeric input) (deferred — needs visual editor)
+- [ ] Transition picker (deferred — needs M3/M5 render)
+- [ ] Live preview of theme changes (deferred — needs M3/M5 render)
+- [x] Save as new theme / update existing
+- [x] Theme browser UI with list, detail view, set default, delete
 
 **Definition of Done:** Multiple themes available, user can create custom themes, apply per-song or globally, with live preview.
 

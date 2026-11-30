@@ -1,17 +1,8 @@
 //! wgpu-based rendering pipeline for slide and video output.
+//! Currently provides theme management; GPU rendering added in M3.
 
-pub mod placeholder {
-    pub fn version() -> &'static str {
-        "0.1.0"
-    }
-}
+pub mod repository;
+pub mod theme;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_version() {
-        assert_eq!(placeholder::version(), "0.1.0");
-    }
-}
+pub use repository::ThemeRepository;
+pub use theme::{CreateTheme, Theme, ThemeSummary};

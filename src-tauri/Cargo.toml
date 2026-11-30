@@ -19,6 +19,7 @@ worship_db = { path = "../crates/db" }
 worship_songs = { path = "../crates/songs" }
 worship_bible = { path = "../crates/bible" }
 worship_planner = { path = "../crates/planner" }
+worship_render = { path = "../crates/render" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
