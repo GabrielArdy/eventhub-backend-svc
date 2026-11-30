@@ -12,8 +12,8 @@
 | M0 | Project Scaffolding | `DONE` (M0.3 deferred — needs GPU) | Week 1 |
 | M1 | Data Layer & Core Types | `DONE` | Week 2 |
 | M2 | Song Management | `DONE` | Week 3-4 |
-| M3 | Basic Rendering (wgpu) | `NOT_STARTED` | Week 5-6 |
-| M4 | Operator UI Shell | `NOT_STARTED` | Week 7-8 |
+| M3 | Basic Rendering (wgpu) | `DEFERRED` (needs GPU — test last) | Week 5-6 |
+| M4 | Operator UI Shell | `DONE` | Week 7-8 |
 | M5 | Slide Display & Transitions | `NOT_STARTED` | Week 9-10 |
 | M6 | Scripture / Bible + EW Bible Import | `NOT_STARTED` | Week 11-13 |
 | M7 | Service Planner | `NOT_STARTED` | Week 13-14 |
@@ -200,39 +200,39 @@
 **Goal:** Main application layout with panels, navigation, and live/preview panes.
 
 ### M4.1 — Application Layout
-- [ ] Top toolbar: service controls (new, open, save), output controls (go live, black, clear)
-- [ ] Left panel: library browser (songs, scripture, media, presentations)
-- [ ] Center panel: item editor / slide editor
-- [ ] Right panel: service plan (playlist)
-- [ ] Bottom panel: live preview + output preview (side by side)
-- [ ] Panel resize handles
-- [ ] Dark theme as default
+- [x] Top toolbar: service controls (new, open, save), output controls (go live, black, clear)
+- [x] Left panel: library browser (songs, scripture, media, presentations)
+- [x] Center panel: item editor / slide editor
+- [x] Right panel: service plan (playlist)
+- [x] Bottom panel: live preview + output preview (side by side)
+- [x] Panel resize handles
+- [x] Dark theme as default
 
 ### M4.2 — Library Browser
-- [ ] Tab navigation: Songs | Scripture | Media | Presentations
-- [ ] Song tab: list with search, click to load in editor
-- [ ] Scripture tab: book/chapter/verse picker (placeholder)
-- [ ] Media tab: grid of thumbnails (placeholder)
-- [ ] Presentations tab: list (placeholder)
+- [x] Tab navigation: Songs | Scripture | Media | Presentations
+- [x] Song tab: list with search, click to load in editor
+- [x] Scripture tab: book/chapter/verse picker (placeholder)
+- [x] Media tab: grid of thumbnails (placeholder)
+- [x] Presentations tab: list (placeholder)
 
 ### M4.3 — Live / Preview Panel
-- [ ] Preview pane: shows what will display next
-- [ ] Live pane: shows current output (thumbnail from render thread)
-- [ ] Go Live button: sends preview to output
-- [ ] Clear button: clears output to black
-- [ ] Slide thumbnail strip for current item
+- [x] Preview pane: shows what will display next
+- [x] Live pane: shows current output (thumbnail from render thread)
+- [x] Go Live button: sends preview to output
+- [x] Clear button: clears output to black
+- [x] Slide thumbnail strip for current item
 
 ### M4.4 — Keyboard Shortcuts
-- [ ] `Space`/`Enter`: go live
-- [ ] `→`/`PageDown`: next slide
-- [ ] `←`/`PageUp`: previous slide
-- [ ] `B`: black screen
-- [ ] `Escape`: clear output
-- [ ] `Ctrl+N`: new song
-- [ ] `Ctrl+F`: search
-- [ ] `Ctrl+S`: save service
-- [ ] `Ctrl+O`: open service
-- [ ] Shortcut hints in tooltips
+- [x] `Space`/`Enter`: go live
+- [x] `→`/`PageDown`: next slide
+- [x] `←`/`PageUp`: previous slide
+- [x] `B`: black screen
+- [x] `Escape`: clear output
+- [x] `Ctrl+N`: new song
+- [x] `Ctrl+F`: search
+- [x] `Ctrl+S`: save service
+- [x] `Ctrl+O`: open service
+- [x] Shortcut hints in tooltips
 
 **Definition of Done:** Full operator UI layout with functional song list, preview/live panes, and keyboard navigation.
 
