@@ -1,17 +1,10 @@
 //! SQLite database layer with migrations for WorshipRS.
+//!
+//! Provides a connection pool, versioned migrations, and query helpers.
 
-pub mod placeholder {
-    pub fn version() -> &'static str {
-        "0.1.0"
-    }
-}
+pub mod error;
+pub mod migration;
+pub mod pool;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_version() {
-        assert_eq!(placeholder::version(), "0.1.0");
-    }
-}
+pub use error::{DbError, DbResult};
+pub use pool::Database;

@@ -10,7 +10,7 @@
 | Milestone | Name | Status | Target |
 |---|---|---|---|
 | M0 | Project Scaffolding | `DONE` (M0.3 deferred — needs GPU) | Week 1 |
-| M1 | Data Layer & Core Types | `NOT_STARTED` | Week 2 |
+| M1 | Data Layer & Core Types | `DONE` | Week 2 |
 | M2 | Song Management | `NOT_STARTED` | Week 3-4 |
 | M3 | Basic Rendering (wgpu) | `NOT_STARTED` | Week 5-6 |
 | M4 | Operator UI Shell | `NOT_STARTED` | Week 7-8 |
@@ -70,34 +70,34 @@
 **Goal:** SQLite database with migrations, core domain types defined.
 
 ### M1.1 — Core Types (`worship_core`)
-- [ ] Define `Color`, `Rect`, `Point`, `Size` types
-- [ ] Define `TextStyle` struct (font, size, color, bold, italic, alignment, outline, shadow)
-- [ ] Define `Background` enum (SolidColor, Gradient, Image, Video, Motion)
-- [ ] Define `Transition` struct and `TransitionType` enum (Fade, Wipe*, Push*, Zoom*, Dissolve*, Blur, None)
-- [ ] Define `ImageFit` enum (Fill, Fit, Stretch, Tile, Center)
-- [ ] Define `EasingFunction` enum (Linear, EaseIn, EaseOut, EaseInOut)
-- [ ] Define shared error types with `thiserror`
-- [ ] Unit tests for type conversions and serialization
+- [x] Define `Color`, `Rect`, `Point`, `Size` types
+- [x] Define `TextStyle` struct (font, size, color, bold, italic, alignment, outline, shadow)
+- [x] Define `Background` enum (SolidColor, Gradient, Image, Video, Motion)
+- [x] Define `Transition` struct and `TransitionType` enum (Fade, Wipe*, Push*, Zoom*, Dissolve*, Blur, None)
+- [x] Define `ImageFit` enum (Fill, Fit, Stretch, Tile, Center)
+- [x] Define `EasingFunction` enum (Linear, EaseIn, EaseOut, EaseInOut)
+- [x] Define shared error types with `thiserror`
+- [x] Unit tests for type conversions and serialization
 
 ### M1.2 — Database Setup (`worship_db`)
-- [ ] Add `rusqlite` with bundled SQLite feature
-- [ ] Create `Database` struct with connection pool (r2d2)
-- [ ] Implement migration system (versioned SQL files)
-- [ ] Migration 001: Create `songs` table
-- [ ] Migration 002: Create `song_sections` table
-- [ ] Migration 003: Create `themes` table
-- [ ] Migration 004: Create `service_plans` and `service_items` tables
-- [ ] Migration 005: Create `media_library` table
-- [ ] Migration 006: Create `settings` key-value table
-- [ ] Migration 007: Create `bible_versions` and `bible_verses` tables
-- [ ] Database opens/creates file at configurable path
-- [ ] Tests: migrations run cleanly, tables exist
+- [x] Add `rusqlite` with bundled SQLite feature
+- [x] Create `Database` struct with connection pool (r2d2)
+- [x] Implement migration system (versioned SQL files)
+- [x] Migration 001: Create `songs` table
+- [x] Migration 002: Create `song_sections` table
+- [x] Migration 003: Create `themes` table
+- [x] Migration 004: Create `service_plans` and `service_items` tables
+- [x] Migration 005: Create `media_library` table
+- [x] Migration 006: Create `settings` key-value table
+- [x] Migration 007: Create `bible_versions` and `bible_verses` tables
+- [x] Database opens/creates file at configurable path
+- [x] Tests: migrations run cleanly, tables exist
 
 ### M1.3 — Configuration System
-- [ ] Define `AppConfig` struct (paths, defaults, display settings)
-- [ ] Load/save config from `config.json` using serde
-- [ ] Default config created on first launch
-- [ ] Config path follows OS conventions (`dirs` crate): `~/.config/worshiprs/` Linux, `~/Library/Application Support/worshiprs/` macOS, `%APPDATA%/worshiprs/` Windows
+- [x] Define `AppConfig` struct (paths, defaults, display settings)
+- [x] Load/save config from `config.json` using serde
+- [x] Default config created on first launch
+- [x] Config path follows OS conventions (`dirs` crate): `~/.config/worshiprs/` Linux, `~/Library/Application Support/worshiprs/` macOS, `%APPDATA%/worshiprs/` Windows
 
 **Definition of Done:** Database creates all tables, core types compile with serde support, config loads/saves.
 
