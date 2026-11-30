@@ -1,17 +1,10 @@
 //! Service schedule and playlist management.
 
-pub mod placeholder {
-    pub fn version() -> &'static str {
-        "0.1.0"
-    }
-}
+pub mod model;
+pub mod repository;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_version() {
-        assert_eq!(placeholder::version(), "0.1.0");
-    }
-}
+pub use model::{
+    CreateServiceItem, CreateServicePlan, ServiceItem, ServiceItemType, ServicePlan,
+    ServicePlanSummary,
+};
+pub use repository::PlannerRepository;

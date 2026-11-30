@@ -15,8 +15,8 @@
 | M3 | Basic Rendering (wgpu) | `DEFERRED` (needs GPU — test last) | Week 5-6 |
 | M4 | Operator UI Shell | `DONE` | Week 7-8 |
 | M5 | Slide Display & Transitions | `DEFERRED` (needs GPU — test last) | Week 9-10 |
-| M6 | Scripture / Bible + EW Bible Import | `IN_PROGRESS` | Week 11-13 |
-| M7 | Service Planner | `NOT_STARTED` | Week 13-14 |
+| M6 | Scripture / Bible + EW Bible Import | `DONE` | Week 11-13 |
+| M7 | Service Planner | `DONE` | Week 13-14 |
 | M8 | Theme System | `NOT_STARTED` | Week 15-16 |
 | M9 | Media Playback | `NOT_STARTED` | Week 17-19 |
 | M10 | Stage Display | `NOT_STARTED` | Week 20-21 |
@@ -354,35 +354,35 @@
 **Goal:** Create and manage a service order (playlist) for a worship service.
 
 ### M7.1 — Service Plan Model
-- [ ] Define `ServicePlan` struct (id, title, date, items, notes, timestamps)
-- [ ] Define `ServiceItem` enum (Song, Scripture, Presentation, Media, Header, Timer)
-- [ ] DB CRUD for service plans
-- [ ] DB CRUD for service items (ordered list)
-- [ ] Reorder items (update sort order)
+- [x] Define `ServicePlan` struct (id, title, date, items, notes, timestamps)
+- [x] Define `ServiceItem` enum (Song, Scripture, Presentation, Media, Header, Timer)
+- [x] DB CRUD for service plans
+- [x] DB CRUD for service items (ordered list)
+- [x] Reorder items (update sort order)
 
 ### M7.2 — Service Plan UI
-- [ ] Service panel (right sidebar): ordered list of items
-- [ ] Drag-and-drop reordering
-- [ ] Add item: from song library, scripture, media, or header
-- [ ] Remove item from service
-- [ ] Item type icons (musical note, book, image, text)
-- [ ] Item notes (editable per item)
-- [ ] Current item highlight
-- [ ] Next/previous item navigation
+- [x] Service panel (right sidebar): ordered list of items
+- [ ] Drag-and-drop reordering (deferred — button reorder implemented)
+- [x] Add item: from song library, scripture, media, or header
+- [x] Remove item from service
+- [ ] Item type icons (musical note, book, image, text) (deferred — cosmetic)
+- [x] Item notes (editable per item)
+- [x] Current item highlight
+- [x] Next/previous item navigation
 
 ### M7.3 — Service Playback
-- [ ] Click item → load its slides into the slide navigator
-- [ ] Auto-advance to next item's first slide when current item ends
-- [ ] Service progress indicator (item X of Y)
-- [ ] Go-to-item (click any item to jump)
+- [ ] Click item → load its slides into the slide navigator (deferred — needs M3/M5 render)
+- [ ] Auto-advance to next item's first slide when current item ends (deferred — needs M3/M5)
+- [x] Service progress indicator (item X of Y)
+- [x] Go-to-item (click any item to jump)
 
 ### M7.4 — Service File Operations
-- [ ] Save service to file (`.wrsvc` — JSON in ZIP)
-- [ ] Open service from file
-- [ ] New service (blank)
-- [ ] Recent services list
-- [ ] Auto-save (periodic, to temp file)
-- [ ] Service templates (save as template, create from template)
+- [ ] Save service to file (`.wrsvc` — JSON in ZIP) (deferred — M13)
+- [ ] Open service from file (deferred — M13)
+- [x] New service (blank)
+- [x] Recent services list (plan listing by updated_at)
+- [ ] Auto-save (periodic, to temp file) (deferred — M14)
+- [ ] Service templates (save as template, create from template) (deferred — M14)
 
 **Definition of Done:** User can build a service with songs + scripture, navigate through it during a live service, save and reopen services.
 

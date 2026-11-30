@@ -7,12 +7,6 @@ import ServicePlan from "./components/ServicePlan";
 import LivePreview from "./components/LivePreview";
 import { useKeyboardShortcuts } from "./hooks/useKeyboardShortcuts";
 
-interface ServiceItem {
-  id: string;
-  title: string;
-  itemType: string;
-}
-
 interface SlideThumb {
   id: string;
   text: string;
@@ -31,8 +25,8 @@ function App() {
   const [liveText, setLiveText] = useState("");
   const [slides, setSlides] = useState<SlideThumb[]>([]);
   const [activeSlideIndex, setActiveSlideIndex] = useState(-1);
-  const [serviceItems] = useState<ServiceItem[]>([]);
-  const [selectedServiceIndex, setSelectedServiceIndex] = useState(-1);
+  const [activePlanId, setActivePlanId] = useState<string | null>(null);
+  const [planRefreshTrigger, setPlanRefreshTrigger] = useState(0);
 
   useEffect(() => {
     invoke<string>("get_app_version").then(setVersion);
@@ -121,11 +115,11 @@ function App() {
   }, []);
 
   const handleSaveService = useCallback(() => {
-    // placeholder — service persistence comes in M7
+    setPlanRefreshTrigger((n) => n + 1);
   }, []);
 
   const handleOpenService = useCallback(() => {
-    // placeholder — service persistence comes in M7
+    setActivePlanId(null);
   }, []);
 
   const shortcutHandlers = useMemo(
@@ -186,9 +180,9 @@ function App() {
         </div>
         <div className="panel service-panel">
           <ServicePlan
-            items={serviceItems}
-            selectedIndex={selectedServiceIndex}
-            onSelectItem={setSelectedServiceIndex}
+            activePlanId={activePlanId}
+            onSelectPlan={(id) => setActivePlanId(id || null)}
+            refreshTrigger={planRefreshTrigger}
           />
         </div>
       </main>

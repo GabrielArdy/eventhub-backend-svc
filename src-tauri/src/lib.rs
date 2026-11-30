@@ -7,6 +7,9 @@ use worship_bible::{
 };
 use worship_core::AppConfig;
 use worship_db::Database;
+use worship_planner::{
+    CreateServiceItem, CreateServicePlan, PlannerRepository, ServicePlan, ServicePlanSummary,
+};
 use worship_songs::{CreateSong, Song, SongRepository, SongSummary};
 
 struct AppState {
@@ -156,6 +159,97 @@ fn delete_bible_version(
     repo.delete_version(&uuid).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn create_service_plan(
+    state: tauri::State<'_, Arc<AppState>>,
+    plan: CreateServicePlan,
+) -> Result<String, String> {
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = PlannerRepository::new(&conn);
+    let id = repo.create_plan(&plan).map_err(|e| e.to_string())?;
+    Ok(id.to_string())
+}
+
+#[tauri::command]
+fn get_service_plan(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+) -> Result<ServicePlan, String> {
+    let uuid = Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = PlannerRepository::new(&conn);
+    repo.get_plan(&uuid).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn update_service_plan(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+    name: String,
+    description: String,
+    service_date: Option<String>,
+) -> Result<(), String> {
+    let uuid = Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = PlannerRepository::new(&conn);
+    repo.update_plan(&uuid, &name, &description, service_date.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_service_plan(state: tauri::State<'_, Arc<AppState>>, id: String) -> Result<(), String> {
+    let uuid = Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = PlannerRepository::new(&conn);
+    repo.delete_plan(&uuid).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_service_plans(
+    state: tauri::State<'_, Arc<AppState>>,
+) -> Result<Vec<ServicePlanSummary>, String> {
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = PlannerRepository::new(&conn);
+    repo.list_plans().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn add_service_item(
+    state: tauri::State<'_, Arc<AppState>>,
+    plan_id: String,
+    item: CreateServiceItem,
+) -> Result<String, String> {
+    let uuid = Uuid::parse_str(&plan_id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = PlannerRepository::new(&conn);
+    let id = repo.add_item(&uuid, &item).map_err(|e| e.to_string())?;
+    Ok(id.to_string())
+}
+
+#[tauri::command]
+fn remove_service_item(
+    state: tauri::State<'_, Arc<AppState>>,
+    item_id: String,
+) -> Result<(), String> {
+    let uuid = Uuid::parse_str(&item_id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = PlannerRepository::new(&conn);
+    repo.remove_item(&uuid).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn move_service_item(
+    state: tauri::State<'_, Arc<AppState>>,
+    item_id: String,
+    new_position: i32,
+) -> Result<(), String> {
+    let uuid = Uuid::parse_str(&item_id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = PlannerRepository::new(&conn);
+    repo.move_item(&uuid, new_position)
+        .map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -175,6 +269,14 @@ pub fn run() {
             search_bible,
             import_bible_version,
             delete_bible_version,
+            create_service_plan,
+            get_service_plan,
+            update_service_plan,
+            delete_service_plan,
+            list_service_plans,
+            add_service_item,
+            remove_service_item,
+            move_service_item,
         ])
         .setup(|app| {
             let config = AppConfig::default();
