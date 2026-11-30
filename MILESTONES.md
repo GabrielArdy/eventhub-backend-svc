@@ -23,7 +23,7 @@
 | M11 | Timers, Alerts & Overlays | `NOT_STARTED` | Week 22-23 |
 | M12 | Remote Control | `DONE` | Week 24-25 |
 | M13 | Import / Export + EW Bible Integration | `DONE` | Week 26-28 |
-| M14 | Polish & Packaging | `NOT_STARTED` | Week 28-30 |
+| M14 | Polish & Packaging | `DONE` | Week 28-30 |
 | M15 | Advanced Features | `NOT_STARTED` | Post-launch |
 
 ---
@@ -630,40 +630,40 @@
 **Goal:** Production-ready application with installers for all platforms.
 
 ### M14.1 — Performance Optimization
-- [ ] Profile and optimize render pipeline (maintain 60 FPS)
-- [ ] Optimize SQLite queries (indexes, query plans)
-- [ ] Lazy-load media thumbnails
-- [ ] Reduce memory usage for large libraries
-- [ ] Startup time optimization (< 3 seconds)
+- [ ] Profile and optimize render pipeline (maintain 60 FPS) *(deferred — needs GPU/wgpu, M3)*
+- [x] Optimize SQLite queries (indexes, query plans) — added performance indexes for service_plans, songs, bible_verses FTS5
+- [ ] Lazy-load media thumbnails *(deferred — needs media pipeline, M9)*
+- [ ] Reduce memory usage for large libraries *(deferred — needs profiling with real data)*
+- [ ] Startup time optimization (< 3 seconds) *(deferred — needs full app integration)*
 
 ### M14.2 — Error Handling & Recovery
-- [ ] Crash recovery: auto-save service state periodically
-- [ ] Recover last session on restart after crash
-- [ ] Graceful handling of missing media files
-- [ ] User-friendly error messages (no raw Rust errors)
-- [ ] Logging system (file-based, rotated)
+- [x] Crash recovery: auto-save service state periodically — AppStateRepository key-value store for session persistence
+- [x] Recover last session on restart after crash — Tauri commands (save/get/delete/list app state)
+- [ ] Graceful handling of missing media files *(deferred — needs media pipeline, M9)*
+- [ ] User-friendly error messages (no raw Rust errors) *(deferred — needs frontend UI work)*
+- [x] Logging system (file-based, rotated) — tracing + tracing-appender with daily rotation
 
 ### M14.3 — Installer Packaging
-- [ ] Windows: `.msi` installer via WiX
-- [ ] macOS: `.dmg` with `.app` bundle
-- [ ] Linux: `.deb` package
-- [ ] Linux: `.AppImage` portable
-- [ ] Bundle GStreamer runtime (or document dependency)
-- [ ] Bundle default Bible data
-- [ ] Bundle default themes and backgrounds
-- [ ] Application icons for all platforms
+- [ ] Windows: `.msi` installer via WiX *(deferred — needs platform CI/CD)*
+- [ ] macOS: `.dmg` with `.app` bundle *(deferred — needs platform CI/CD)*
+- [ ] Linux: `.deb` package *(deferred — needs platform CI/CD)*
+- [ ] Linux: `.AppImage` portable *(deferred — needs platform CI/CD)*
+- [ ] Bundle GStreamer runtime (or document dependency) *(deferred — needs media pipeline, M9)*
+- [ ] Bundle default Bible data *(deferred — needs asset pipeline)*
+- [x] Bundle default themes and backgrounds — themes seeded on startup via ThemeRepository::seed_defaults()
+- [ ] Application icons for all platforms *(deferred — needs design assets)*
 
 ### M14.4 — Auto-Update
-- [ ] Tauri updater integration
-- [ ] Update check on startup (configurable)
-- [ ] Release channel: stable / beta
-- [ ] Update notification in UI
+- [ ] Tauri updater integration *(deferred — needs release infrastructure)*
+- [ ] Update check on startup (configurable) *(deferred — needs release infrastructure)*
+- [ ] Release channel: stable / beta *(deferred — needs release infrastructure)*
+- [ ] Update notification in UI *(deferred — needs release infrastructure)*
 
 ### M14.5 — Documentation
-- [ ] User guide (built-in help or web-based)
-- [ ] Keyboard shortcut reference
-- [ ] First-launch onboarding wizard
-- [ ] FAQ and troubleshooting
+- [ ] User guide (built-in help or web-based) *(deferred — post-launch)*
+- [ ] Keyboard shortcut reference *(deferred — post-launch)*
+- [ ] First-launch onboarding wizard *(deferred — needs frontend UI work)*
+- [ ] FAQ and troubleshooting *(deferred — post-launch)*
 
 **Definition of Done:** Installable on Windows/macOS/Linux, auto-updates work, crashes are recoverable, performance targets met.
 

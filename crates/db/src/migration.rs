@@ -49,6 +49,11 @@ const MIGRATIONS: &[Migration] = &[
         name: "create_songs_fts",
         sql: include_str!("migrations/008_songs_fts.sql"),
     },
+    Migration {
+        version: 9,
+        name: "performance_indexes",
+        sql: include_str!("migrations/009_performance_indexes.sql"),
+    },
 ];
 
 fn ensure_migration_table(conn: &Connection) -> DbResult<()> {
@@ -116,8 +121,8 @@ mod tests {
     fn test_migrations_run_on_fresh_db() {
         let conn = Connection::open_in_memory().unwrap();
         let applied = run_migrations(&conn).unwrap();
-        assert_eq!(applied, 8);
-        assert_eq!(get_version(&conn).unwrap(), 8);
+        assert_eq!(applied, 9);
+        assert_eq!(get_version(&conn).unwrap(), 9);
     }
 
     #[test]

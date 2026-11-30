@@ -5,8 +5,8 @@ use worship_bible::{
     parse_reference, BibleBook, BibleRepository, BibleVerse, BibleVersionSummary,
     CreateBibleVersion,
 };
-use worship_core::AppConfig;
-use worship_db::Database;
+use worship_core::{init_logging, AppConfig};
+use worship_db::{AppStateRepository, Database};
 use worship_import::bblx::BblxAnalysis;
 use worship_planner::{
     CreateServiceItem, CreateServicePlan, PlannerRepository, ServicePlan, ServicePlanSummary,
@@ -431,6 +431,43 @@ fn import_song_file(path: String) -> Result<Song, String> {
     worship_import::backup::import_song_file(std::path::Path::new(&path)).map_err(|e| e.to_string())
 }
 
+// --- App State commands ---
+
+#[tauri::command]
+fn save_app_state(
+    state: tauri::State<'_, Arc<AppState>>,
+    key: String,
+    value: String,
+) -> Result<(), String> {
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = AppStateRepository::new(&conn);
+    repo.set(&key, &value).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_app_state(
+    state: tauri::State<'_, Arc<AppState>>,
+    key: String,
+) -> Result<Option<String>, String> {
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = AppStateRepository::new(&conn);
+    repo.get(&key).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn delete_app_state(state: tauri::State<'_, Arc<AppState>>, key: String) -> Result<bool, String> {
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = AppStateRepository::new(&conn);
+    repo.delete(&key).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn list_app_state_keys(state: tauri::State<'_, Arc<AppState>>) -> Result<Vec<String>, String> {
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = AppStateRepository::new(&conn);
+    repo.keys().map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -475,9 +512,18 @@ pub fn run() {
             restore_backup,
             export_song_file,
             import_song_file,
+            save_app_state,
+            get_app_state,
+            delete_app_state,
+            list_app_state_keys,
         ])
         .setup(|app| {
             let config = AppConfig::default();
+
+            let log_dir = config.data_dir.join("logs");
+            let _log_guard = init_logging(&log_dir);
+            app.manage(_log_guard);
+
             let db = Database::open(&config.database_path).expect("Failed to open database");
             {
                 let conn = db.conn().expect("Failed to get connection");
