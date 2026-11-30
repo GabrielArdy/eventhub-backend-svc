@@ -91,6 +91,59 @@ presenter-worship/
 4. **SQLite for all data** — songs, scripture, settings, service plans all in SQLite
 5. **Workspace with crates** — each domain is a separate crate for modularity
 
+## Branching Strategy
+
+```
+main (protected — only merge via PR)
+ ├── feature/M0-scaffolding
+ ├── feature/M1-data-layer
+ ├── feature/M2-song-management
+ ├── feature/M3-basic-rendering
+ ├── feature/M4-operator-ui
+ ├── feature/M5-slides-transitions
+ ├── feature/M6-scripture-bible
+ ├── feature/M7-service-planner
+ ├── feature/M8-theme-system
+ ├── feature/M9-media-playback
+ ├── feature/M10-stage-display
+ ├── feature/M11-timers-alerts
+ ├── feature/M12-remote-control
+ ├── feature/M13-import-export
+ ├── feature/M14-polish-packaging
+ └── feature/M15-advanced
+```
+
+### Branch Rules
+
+1. **One branch per milestone:** `feature/M<n>-<short-name>`
+2. **Branch from `main`:** Always create feature branch from latest `main`
+3. **All tests must pass 100%** before merge — no exceptions
+4. **PR required for merge:** Every milestone merges to `main` via Pull Request
+5. **PR checklist before merge:**
+   - `cargo check --workspace` passes
+   - `cargo test --workspace` passes (100% — zero failures)
+   - `cargo clippy --workspace -- -D warnings` passes (zero warnings)
+   - `cargo fmt --all --check` passes
+   - All milestone tasks checked `[x]` in `MILESTONES.md`
+   - Milestone status updated to `DONE` in progress tracker
+6. **Never push directly to `main`** — always through PR
+7. **Delete feature branch** after PR is merged
+
+### Commit Message Format
+
+```
+M<n>.<sub>: <description>
+
+<optional body>
+
+Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
+```
+
+Examples:
+- `M0.1: Set up Cargo workspace with crate stubs`
+- `M0.2: Initialize Tauri v2 project with React frontend`
+- `M6.1b: Add EasyWorship .bblx Bible import with RTF stripping`
+
 ## Development Rules
 
 - Use `cargo clippy` and `cargo fmt` before every commit
@@ -100,6 +153,8 @@ presenter-worship/
 - No `unwrap()` in library crates — use proper error handling with `thiserror`
 - Output rendering must maintain 60 FPS target
 - Test coverage required for core logic (songs, bible, planner)
+- **100% test pass rate required** — zero test failures allowed before merge
+- Run full test suite (`cargo test --workspace`) before every PR
 
 ## Build Commands
 
@@ -129,12 +184,21 @@ Check `MILESTONES.md` for the current milestone and task progress. Each mileston
 
 ## How to Continue Work
 
-1. Read `MILESTONES.md` to find the current active milestone
-2. Look for the first unchecked `[ ]` task in that milestone
-3. Implement it, test it, check the box `[x]`
-4. Commit with a clear message referencing the milestone (e.g., `M1.2: Add SQLite database setup`)
-5. Push to `claude/presenter-pro-rust-desktop-3yyakr`
-6. If a milestone is fully complete, move to the next one
+1. Read `MILESTONES.md` to find the current active milestone (status = `IN_PROGRESS` or first `NOT_STARTED`)
+2. Create branch `feature/M<n>-<short-name>` from latest `main`
+3. Look for the first unchecked `[ ]` task in that milestone
+4. Implement it, test it, check the box `[x]`
+5. Commit with format: `M<n>.<sub>: <description>`
+6. After all tasks done, run full test suite:
+   ```bash
+   cargo fmt --all --check
+   cargo clippy --workspace -- -D warnings
+   cargo test --workspace
+   ```
+7. All must pass 100% — fix any failures before proceeding
+8. Push branch and create PR to `main`
+9. Update milestone status to `DONE` in progress tracker
+10. After PR merge, delete the feature branch and start next milestone
 
 ## Naming Conventions
 
