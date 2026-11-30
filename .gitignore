@@ -1,3 +1,39 @@
+# Claude
 .claude
+
+# Project artifacts
 graphify-out
 docs
+
+# Rust
+/target/
+**/target/
+Cargo.lock
+*.rs.bk
+
+# Tauri
+/src-tauri/target/
+/src-tauri/WixTools/
+/src-tauri/icons/icon.ico
+
+# Node / Frontend
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+*.local

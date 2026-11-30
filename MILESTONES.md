@@ -9,7 +9,7 @@
 
 | Milestone | Name | Status | Target |
 |---|---|---|---|
-| M0 | Project Scaffolding | `NOT_STARTED` | Week 1 |
+| M0 | Project Scaffolding | `DONE` (M0.3 deferred — needs GPU) | Week 1 |
 | M1 | Data Layer & Core Types | `NOT_STARTED` | Week 2 |
 | M2 | Song Management | `NOT_STARTED` | Week 3-4 |
 | M3 | Basic Rendering (wgpu) | `NOT_STARTED` | Week 5-6 |
@@ -33,19 +33,20 @@
 **Goal:** Cargo workspace builds, Tauri dev mode launches, wgpu window opens.
 
 ### M0.1 — Rust Workspace Setup
-- [ ] Initialize `Cargo.toml` as workspace root
-- [ ] Create crate stubs: `core`, `db`, `render`, `songs`, `bible`, `planner`, `media`, `remote`, `output`, `import`, `plugin`
-- [ ] Each crate has `lib.rs` with a placeholder module doc comment
-- [ ] `cargo check --workspace` passes
+- [x] Initialize `Cargo.toml` as workspace root
+- [x] Create crate stubs: `core`, `db`, `render`, `songs`, `bible`, `planner`, `media`, `remote`, `output`, `import`, `plugin`
+- [x] Each crate has `lib.rs` with a placeholder module doc comment
+- [x] `cargo check --workspace` passes
 
 ### M0.2 — Tauri v2 Setup
-- [ ] Initialize Tauri v2 project in `src-tauri/`
-- [ ] Set up frontend scaffold (React + TypeScript + Vite)
-- [ ] Configure `tauri.conf.json` (app name, window settings, permissions)
-- [ ] `cargo tauri dev` launches a window with "WorshipRS" title
-- [ ] Add Tauri commands skeleton in `src-tauri/src/main.rs`
+- [x] Initialize Tauri v2 project in `src-tauri/`
+- [x] Set up frontend scaffold (React + TypeScript + Vite)
+- [x] Configure `tauri.conf.json` (app name, window settings, permissions)
+- [ ] `cargo tauri dev` launches a window with "WorshipRS" title (requires display — verified via `cargo check`)
+- [x] Add Tauri commands skeleton in `src-tauri/src/main.rs`
 
 ### M0.3 — wgpu Output Window Prototype
+> Note: Requires GPU/display. Deferred to local dev machine testing. Code structure prepared.
 - [ ] Create `crates/render/src/lib.rs` with wgpu initialization
 - [ ] Open a second `winit` window (simulating output screen)
 - [ ] Render a solid color background via wgpu pipeline
@@ -53,12 +54,12 @@
 - [ ] Verify it works as a standalone binary (`cargo run -p worship_render --example basic_window`)
 
 ### M0.4 — CI & Tooling
-- [ ] Add `.rustfmt.toml` with project formatting rules
-- [ ] Add `clippy.toml` or workspace-level clippy config
-- [ ] Add `rust-toolchain.toml` pinning stable Rust version
-- [ ] Add `.gitignore` for Rust + Node + Tauri artifacts
-- [ ] Verify `cargo clippy --workspace -- -D warnings` passes
-- [ ] Verify `cargo fmt --all --check` passes
+- [x] Add `.rustfmt.toml` with project formatting rules
+- [x] Add `clippy.toml` or workspace-level clippy config
+- [x] Add `rust-toolchain.toml` pinning stable Rust version
+- [x] Add `.gitignore` for Rust + Node + Tauri artifacts
+- [x] Verify `cargo clippy --workspace -- -D warnings` passes
+- [x] Verify `cargo fmt --all --check` passes
 
 **Definition of Done:** `cargo tauri dev` shows a Tauri window, a second wgpu window opens with a colored background, all crate stubs compile.
 
