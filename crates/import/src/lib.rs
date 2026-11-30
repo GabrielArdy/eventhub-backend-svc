@@ -1,17 +1,12 @@
-//! Import from EasyWorship, ProPresenter, and other worship software formats.
+//! Import/export for WorshipRS.
+//!
+//! Supports plain text lyrics, OpenLyrics XML, EasyWorship `.bblx` Bible files,
+//! and backup/restore operations.
 
-pub mod placeholder {
-    pub fn version() -> &'static str {
-        "0.1.0"
-    }
-}
+pub mod backup;
+pub mod bblx;
+pub mod error;
+pub mod openlyrics;
+pub mod plain_text;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_version() {
-        assert_eq!(placeholder::version(), "0.1.0");
-    }
-}
+pub use error::{ImportError, ImportResult};

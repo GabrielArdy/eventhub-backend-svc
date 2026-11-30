@@ -7,6 +7,7 @@ use worship_bible::{
 };
 use worship_core::AppConfig;
 use worship_db::Database;
+use worship_import::bblx::BblxAnalysis;
 use worship_planner::{
     CreateServiceItem, CreateServicePlan, PlannerRepository, ServicePlan, ServicePlanSummary,
 };
@@ -305,6 +306,131 @@ fn set_default_theme(state: tauri::State<'_, Arc<AppState>>, id: String) -> Resu
     repo.set_default_theme(&uuid).map_err(|e| e.to_string())
 }
 
+// --- Import / Export commands ---
+
+#[tauri::command]
+fn import_song_from_text(text: String, title: String) -> Result<CreateSong, String> {
+    worship_import::plain_text::import_from_text(&text, &title).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn import_song_from_file(path: String) -> Result<CreateSong, String> {
+    worship_import::plain_text::import_from_file(std::path::Path::new(&path))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn export_song_to_text(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+) -> Result<String, String> {
+    let uuid = Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    let repo = SongRepository::new(&state.db);
+    let song = repo.get_song(&uuid).map_err(|e| e.to_string())?;
+    Ok(worship_import::plain_text::export_to_text(&song))
+}
+
+#[tauri::command]
+fn import_song_from_openlyrics(xml: String) -> Result<CreateSong, String> {
+    worship_import::openlyrics::import_from_xml(&xml).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn export_song_to_openlyrics(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+) -> Result<String, String> {
+    let uuid = Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    let repo = SongRepository::new(&state.db);
+    let song = repo.get_song(&uuid).map_err(|e| e.to_string())?;
+    worship_import::openlyrics::export_to_xml(&song).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn analyze_bblx_file(path: String) -> Result<BblxAnalysis, String> {
+    worship_import::bblx::analyze_bblx(std::path::Path::new(&path)).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn import_bblx_file(
+    state: tauri::State<'_, Arc<AppState>>,
+    path: String,
+    include_apocrypha: bool,
+) -> Result<serde_json::Value, String> {
+    let result = worship_import::bblx::import_bblx(std::path::Path::new(&path), include_apocrypha)
+        .map_err(|e| e.to_string())?;
+
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = BibleRepository::new(&conn);
+    let version_id = repo
+        .insert_version(&result.version)
+        .map_err(|e| e.to_string())?;
+
+    let verses_with_id: Vec<BibleVerse> = result
+        .verses
+        .into_iter()
+        .map(|mut v| {
+            v.version_id = version_id;
+            v
+        })
+        .collect();
+
+    let count = repo
+        .insert_verses(&verses_with_id)
+        .map_err(|e| e.to_string())?;
+
+    Ok(serde_json::json!({
+        "version_id": version_id.to_string(),
+        "name": result.version.name,
+        "verses_imported": count,
+        "warnings": result.warnings,
+    }))
+}
+
+#[tauri::command]
+fn create_backup(
+    state: tauri::State<'_, Arc<AppState>>,
+    output_path: String,
+    description: String,
+) -> Result<(), String> {
+    let config = AppConfig::default();
+    let _ = &state.db; // ensure state is used
+    worship_import::backup::create_backup(
+        std::path::Path::new(&config.database_path),
+        std::path::Path::new(&output_path),
+        &description,
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn restore_backup(backup_path: String, restore_path: String) -> Result<String, String> {
+    let manifest = worship_import::backup::restore_backup(
+        std::path::Path::new(&backup_path),
+        std::path::Path::new(&restore_path),
+    )
+    .map_err(|e| e.to_string())?;
+    serde_json::to_string(&manifest).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn export_song_file(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+    path: String,
+) -> Result<(), String> {
+    let uuid = Uuid::parse_str(&id).map_err(|e| e.to_string())?;
+    let repo = SongRepository::new(&state.db);
+    let song = repo.get_song(&uuid).map_err(|e| e.to_string())?;
+    worship_import::backup::export_song_file(&song, std::path::Path::new(&path))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn import_song_file(path: String) -> Result<Song, String> {
+    worship_import::backup::import_song_file(std::path::Path::new(&path)).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -338,6 +464,17 @@ pub fn run() {
             update_theme,
             delete_theme,
             set_default_theme,
+            import_song_from_text,
+            import_song_from_file,
+            export_song_to_text,
+            import_song_from_openlyrics,
+            export_song_to_openlyrics,
+            analyze_bblx_file,
+            import_bblx_file,
+            create_backup,
+            restore_backup,
+            export_song_file,
+            import_song_file,
         ])
         .setup(|app| {
             let config = AppConfig::default();
