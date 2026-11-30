@@ -1,5 +1,6 @@
 import { useState } from "react";
 import SongList from "./SongList";
+import ScriptureBrowser from "./ScriptureBrowser";
 
 type LibraryTab = "songs" | "scripture" | "media" | "presentations";
 
@@ -47,13 +48,7 @@ export default function LibraryBrowser({
             refreshTrigger={refreshTrigger}
           />
         )}
-        {activeTab === "scripture" && (
-          <div className="placeholder-content">
-            <div className="placeholder-icon">&#128214;</div>
-            <p>Scripture Browser</p>
-            <p className="placeholder-hint">Book / Chapter / Verse picker coming in M6</p>
-          </div>
-        )}
+        {activeTab === "scripture" && <ScriptureBrowser />}
         {activeTab === "media" && (
           <div className="placeholder-content">
             <div className="placeholder-icon">&#127910;</div>

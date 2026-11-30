@@ -17,6 +17,7 @@ tauri-build = { version = "2", features = [] }
 worship_core = { path = "../crates/core" }
 worship_db = { path = "../crates/db" }
 worship_songs = { path = "../crates/songs" }
+worship_bible = { path = "../crates/bible" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }

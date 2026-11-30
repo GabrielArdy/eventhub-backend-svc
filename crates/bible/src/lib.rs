@@ -1,17 +1,13 @@
 //! Scripture lookup, verse parsing, and Bible format import.
 
-pub mod placeholder {
-    pub fn version() -> &'static str {
-        "0.1.0"
-    }
-}
+pub mod book;
+pub mod model;
+pub mod reference;
+pub mod repository;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_version() {
-        assert_eq!(placeholder::version(), "0.1.0");
-    }
-}
+pub use book::{BibleBook, ALL_BOOKS};
+pub use model::{
+    BibleVerse, BibleVersion, BibleVersionSummary, CreateBibleVersion, VerseReference,
+};
+pub use reference::parse_reference;
+pub use repository::BibleRepository;

@@ -14,8 +14,8 @@
 | M2 | Song Management | `DONE` | Week 3-4 |
 | M3 | Basic Rendering (wgpu) | `DEFERRED` (needs GPU — test last) | Week 5-6 |
 | M4 | Operator UI Shell | `DONE` | Week 7-8 |
-| M5 | Slide Display & Transitions | `NOT_STARTED` | Week 9-10 |
-| M6 | Scripture / Bible + EW Bible Import | `NOT_STARTED` | Week 11-13 |
+| M5 | Slide Display & Transitions | `DEFERRED` (needs GPU — test last) | Week 9-10 |
+| M6 | Scripture / Bible + EW Bible Import | `IN_PROGRESS` | Week 11-13 |
 | M7 | Service Planner | `NOT_STARTED` | Week 13-14 |
 | M8 | Theme System | `NOT_STARTED` | Week 15-16 |
 | M9 | Media Playback | `NOT_STARTED` | Week 17-19 |
@@ -282,13 +282,13 @@
 **Goal:** Look up and display Bible verses on the output.
 
 ### M6.1 — Bible Data (`worship_bible`)
-- [ ] Define `BibleBook` enum (66 books with abbreviations + localized names)
-- [ ] Define `BibleVersion` struct (id, name, abbreviation, language, copyright, right_to_left, suggested_font)
-- [ ] Define `BibleVerse` struct (book, chapter, verse, text)
+- [x] Define `BibleBook` enum (66 books with abbreviations + localized names)
+- [x] Define `BibleVersion` struct (id, name, abbreviation, language, copyright, right_to_left, suggested_font)
+- [x] Define `BibleVerse` struct (book, chapter, verse, text)
 - [ ] Define `BibleFormat` enum (EasyWorshipBblx, EasyWorshipEwb, WorshipRsNative, OsisBible, UsfmBible, ZefaniaBible)
 - [ ] Define `BibleImportSource` struct (format, path, encoding, version_info, book_count, verse_count, has_apocrypha, is_encrypted)
 - [ ] Define `Encoding` enum (Utf8, Windows1252, Utf16Le, Iso8859_1, Auto)
-- [ ] SQLite schema for bible data (`bible_versions`, `bible_verses`)
+- [x] SQLite schema for bible data (`bible_versions`, `bible_verses`)
 - [ ] Import script: load KJV from public domain source into SQLite
 - [ ] Bundle at least KJV as default Bible version
 
@@ -323,12 +323,12 @@
 - [ ] Tests: import sample `.ewb`, verify correct parsing
 
 ### M6.2 — Verse Lookup
-- [ ] Parse reference strings: "John 3:16", "Gen 1:1-3", "Ps 23:1-6", "Matt 5:1-7:29"
-- [ ] Handle multi-chapter ranges: "John 3:16-4:3"
-- [ ] `get_verse(version, book, chapter, verse) -> Result<BibleVerse>`
-- [ ] `get_verse_range(version, reference) -> Result<Vec<BibleVerse>>`
-- [ ] `search_bible(version, query) -> Result<Vec<BibleVerse>>` (FTS)
-- [ ] Book name autocomplete (partial match)
+- [x] Parse reference strings: "John 3:16", "Gen 1:1-3", "Ps 23:1-6", "Matt 5:1-7:29"
+- [x] Handle multi-chapter ranges: "John 3:16-4:3"
+- [x] `get_verse(version, book, chapter, verse) -> Result<BibleVerse>`
+- [x] `get_verse_range(version, reference) -> Result<Vec<BibleVerse>>`
+- [x] `search_bible(version, query) -> Result<Vec<BibleVerse>>` (FTS)
+- [x] Book name autocomplete (partial match)
 
 ### M6.3 — Scripture-to-Slides
 - [ ] Convert verse range to slides (configurable verses-per-slide)
@@ -337,13 +337,13 @@
 - [ ] Generate slide thumbnails
 
 ### M6.4 — Scripture UI
-- [ ] Book picker dropdown (or searchable list)
+- [x] Book picker dropdown (or searchable list)
 - [ ] Chapter picker
-- [ ] Verse range input field with parsing
-- [ ] Version selector dropdown
-- [ ] Verse preview panel
-- [ ] "Add to Service" button
-- [ ] Quick search across all verses
+- [x] Verse range input field with parsing
+- [x] Version selector dropdown
+- [x] Verse preview panel
+- [x] "Add to Service" button
+- [x] Quick search across all verses
 
 **Definition of Done:** User can search/browse Bible, select verses, preview slides, and display them on output with proper formatting.
 

@@ -1,6 +1,10 @@
 use std::sync::Arc;
 use tauri::Manager;
 use uuid::Uuid;
+use worship_bible::{
+    parse_reference, BibleBook, BibleRepository, BibleVerse, BibleVersionSummary,
+    CreateBibleVersion,
+};
 use worship_core::AppConfig;
 use worship_db::Database;
 use worship_songs::{CreateSong, Song, SongRepository, SongSummary};
@@ -66,6 +70,92 @@ fn search_songs(
     repo.search_songs(&query).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn list_bible_versions(
+    state: tauri::State<'_, Arc<AppState>>,
+) -> Result<Vec<BibleVersionSummary>, String> {
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = BibleRepository::new(&conn);
+    repo.list_versions().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_bible_verse(
+    state: tauri::State<'_, Arc<AppState>>,
+    version_id: String,
+    book_number: u8,
+    chapter: u16,
+    verse: u16,
+) -> Result<BibleVerse, String> {
+    let uuid = Uuid::parse_str(&version_id).map_err(|e| e.to_string())?;
+    let book = BibleBook::from_number(book_number)
+        .ok_or_else(|| format!("Invalid book number: {book_number}"))?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = BibleRepository::new(&conn);
+    repo.get_verse(&uuid, book, chapter, verse)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn get_bible_verse_range(
+    state: tauri::State<'_, Arc<AppState>>,
+    version_id: String,
+    reference: String,
+) -> Result<Vec<BibleVerse>, String> {
+    let uuid = Uuid::parse_str(&version_id).map_err(|e| e.to_string())?;
+    let vref = parse_reference(&reference).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = BibleRepository::new(&conn);
+    match (vref.verse_end, vref.chapter_end) {
+        (None, _) => {
+            let v = repo
+                .get_verse(&uuid, vref.book, vref.chapter, vref.verse_start)
+                .map_err(|e| e.to_string())?;
+            Ok(vec![v])
+        }
+        (Some(ve), None) => repo
+            .get_verse_range(&uuid, vref.book, vref.chapter, vref.verse_start, ve)
+            .map_err(|e| e.to_string()),
+        (Some(ve), Some(ce)) => repo
+            .get_chapter_range(&uuid, vref.book, vref.chapter, vref.verse_start, ce, ve)
+            .map_err(|e| e.to_string()),
+    }
+}
+
+#[tauri::command]
+fn search_bible(
+    state: tauri::State<'_, Arc<AppState>>,
+    version_id: String,
+    query: String,
+) -> Result<Vec<BibleVerse>, String> {
+    let uuid = Uuid::parse_str(&version_id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = BibleRepository::new(&conn);
+    repo.search_verses(&uuid, &query).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn import_bible_version(
+    state: tauri::State<'_, Arc<AppState>>,
+    create: CreateBibleVersion,
+) -> Result<String, String> {
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = BibleRepository::new(&conn);
+    let id = repo.insert_version(&create).map_err(|e| e.to_string())?;
+    Ok(id.to_string())
+}
+
+#[tauri::command]
+fn delete_bible_version(
+    state: tauri::State<'_, Arc<AppState>>,
+    version_id: String,
+) -> Result<(), String> {
+    let uuid = Uuid::parse_str(&version_id).map_err(|e| e.to_string())?;
+    let conn = state.db.conn().map_err(|e| e.to_string())?;
+    let repo = BibleRepository::new(&conn);
+    repo.delete_version(&uuid).map_err(|e| e.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -79,6 +169,12 @@ pub fn run() {
             delete_song,
             list_songs,
             search_songs,
+            list_bible_versions,
+            get_bible_verse,
+            get_bible_verse_range,
+            search_bible,
+            import_bible_version,
+            delete_bible_version,
         ])
         .setup(|app| {
             let config = AppConfig::default();
