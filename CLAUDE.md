@@ -16,6 +16,17 @@
 - `MILESTONES.md` — Implementation plan with trackable milestones and task checklists
 - `CLAUDE.md` — This file. Project context for Claude agents
 
+## EasyWorship Bible Compatibility
+
+A core feature is importing Bible files from EasyWorship so migrating churches keep their Bible library.
+
+**Supported formats:**
+- `.bblx` (EW 6/7+) — SQLite database with `info`, `books`, `verses` tables. Verse text may be RTF-encoded.
+- `.ewb` (EW 2007/2009) — Delphi `TClientDataSet` binary. Strings in Windows-1252 or UTF-16LE.
+- Both may contain RTF verse text that must be stripped to plain text.
+- Encrypted `.bblx` files are skipped with a warning.
+- See `FEATURE_MAP.md` section 7.2 for full format specs and data model extensions.
+
 ## Technology Stack
 
 | Layer | Choice |

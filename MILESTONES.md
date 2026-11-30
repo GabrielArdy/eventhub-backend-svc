@@ -15,14 +15,14 @@
 | M3 | Basic Rendering (wgpu) | `NOT_STARTED` | Week 5-6 |
 | M4 | Operator UI Shell | `NOT_STARTED` | Week 7-8 |
 | M5 | Slide Display & Transitions | `NOT_STARTED` | Week 9-10 |
-| M6 | Scripture / Bible | `NOT_STARTED` | Week 11-12 |
+| M6 | Scripture / Bible + EW Bible Import | `NOT_STARTED` | Week 11-13 |
 | M7 | Service Planner | `NOT_STARTED` | Week 13-14 |
 | M8 | Theme System | `NOT_STARTED` | Week 15-16 |
 | M9 | Media Playback | `NOT_STARTED` | Week 17-19 |
 | M10 | Stage Display | `NOT_STARTED` | Week 20-21 |
 | M11 | Timers, Alerts & Overlays | `NOT_STARTED` | Week 22-23 |
 | M12 | Remote Control | `NOT_STARTED` | Week 24-25 |
-| M13 | Import / Export | `NOT_STARTED` | Week 26-27 |
+| M13 | Import / Export + EW Bible Integration | `NOT_STARTED` | Week 26-28 |
 | M14 | Polish & Packaging | `NOT_STARTED` | Week 28-30 |
 | M15 | Advanced Features | `NOT_STARTED` | Post-launch |
 
@@ -281,12 +281,45 @@
 **Goal:** Look up and display Bible verses on the output.
 
 ### M6.1 — Bible Data (`worship_bible`)
-- [ ] Define `BibleBook` enum (66 books with abbreviations)
-- [ ] Define `BibleVersion` struct (id, name, language, copyright)
+- [ ] Define `BibleBook` enum (66 books with abbreviations + localized names)
+- [ ] Define `BibleVersion` struct (id, name, abbreviation, language, copyright, right_to_left, suggested_font)
 - [ ] Define `BibleVerse` struct (book, chapter, verse, text)
+- [ ] Define `BibleFormat` enum (EasyWorshipBblx, EasyWorshipEwb, WorshipRsNative, OsisBible, UsfmBible, ZefaniaBible)
+- [ ] Define `BibleImportSource` struct (format, path, encoding, version_info, book_count, verse_count, has_apocrypha, is_encrypted)
+- [ ] Define `Encoding` enum (Utf8, Windows1252, Utf16Le, Iso8859_1, Auto)
 - [ ] SQLite schema for bible data (`bible_versions`, `bible_verses`)
 - [ ] Import script: load KJV from public domain source into SQLite
 - [ ] Bundle at least KJV as default Bible version
+
+### M6.1b — EasyWorship Bible Import (.bblx)
+- [ ] Detect `.bblx` file as SQLite database (magic bytes check)
+- [ ] Read `info` table: extract version name, abbreviation, language, copyright, font
+- [ ] Read `books` table: map EW book_number to `BibleBook` enum
+- [ ] Read `verses` table: iterate all verses with book_id, chapter, verse, text
+- [ ] RTF stripping: implement RTF-to-plain-text converter for verse text
+- [ ] Handle RTF control words: `\pard`, `\par`, `\b`, `\i`, `\f`, `\fs`, `\cf`
+- [ ] Handle RTF escaped chars: `\'e9` → `é`, `\{` → `{`, `\}` → `}`
+- [ ] Handle RTF Unicode escapes: `舗?` → Unicode char
+- [ ] Encoding detection: auto-detect UTF-8 vs Windows-1252 in verse text
+- [ ] Skip encrypted/obfuscated `.bblx` files with user warning
+- [ ] Handle Apocrypha books (book_number > 66): import as extra books or skip per user choice
+- [ ] Convert imported data to WorshipRS native `.wrbible` SQLite format
+- [ ] Progress reporting during import (verse count / total)
+- [ ] Validation: verify all 66 books present, flag missing chapters/verses
+- [ ] Tests: import sample `.bblx`, verify verse count and text integrity
+
+### M6.1c — EasyWorship Bible Import (.ewb Legacy)
+- [ ] Parse `.ewb` binary header (magic bytes + version detection)
+- [ ] Parse Delphi `TClientDataSet` / `TDataPacket` field definitions
+- [ ] Extract field names, types (`ftString`, `ftMemo`, `ftInteger`), sizes
+- [ ] Read binary record data row by row
+- [ ] Decode strings from Windows-1252 or UTF-16LE based on version
+- [ ] Extract RTF-encoded verse text from memo/blob fields
+- [ ] Decompress zlib-compressed fields if present
+- [ ] Strip RTF from verse text (reuse RTF stripper from M6.1b)
+- [ ] Map localized book names to `BibleBook` enum (handle Indonesian, Portuguese, etc.)
+- [ ] Convert to WorshipRS native `.wrbible` format
+- [ ] Tests: import sample `.ewb`, verify correct parsing
 
 ### M6.2 — Verse Lookup
 - [ ] Parse reference strings: "John 3:16", "Gen 1:1-3", "Ps 23:1-6", "Matt 5:1-7:29"
@@ -544,26 +577,51 @@
 - [ ] Export to OpenLyrics XML
 - [ ] Map section types between formats
 
-### M13.3 — EasyWorship Import
-- [ ] Read EasyWorship database format (`.db` / `.ewdb`)
+### M13.3 — EasyWorship Song & Schedule Import
+- [ ] Read EasyWorship song database format (`.db` / `.ewdb`)
 - [ ] Import songs with sections and metadata
-- [ ] Import schedules (best effort)
+- [ ] Import schedules (best effort) from `.ewsx` files
+- [ ] Extract embedded Bible references from schedule files
 - [ ] Handle encoding issues (EasyWorship uses various encodings)
+- [ ] Import song backgrounds (reference media paths)
+- [ ] Duplicate detection: match against existing songs by title + author
 
-### M13.4 — ProPresenter Import
+### M13.4 — EasyWorship Bible Import (Full Integration)
+- [ ] Bible import wizard UI: file picker for `.bblx` / `.ewb` files
+- [ ] Pre-import analysis: show version name, book count, verse count, format, encoding
+- [ ] Encrypted file detection with user-friendly warning message
+- [ ] Apocrypha handling: prompt user to include or skip extra books
+- [ ] Import progress bar with cancel support
+- [ ] Post-import validation summary (books imported, verses imported, warnings)
+- [ ] Imported Bible appears in version selector immediately
+- [ ] Batch import: import multiple Bible files at once
+- [ ] Conflict handling: warn if version abbreviation already exists, offer rename or replace
+- [ ] RTF stripping quality check: log any verses where stripping produced unexpected output
+- [ ] Integration test: import `.bblx` → search verse → display on output
+
+### M13.5 — Other Bible Format Imports
+- [ ] OSIS XML Bible import (`.xml` — detect OSIS namespace)
+- [ ] USFM Bible import (`.usfm` / `.sfm` — SIL/UBS standard)
+- [ ] Zefania XML Bible import (`.xml` — detect Zefania root element)
+- [ ] OpenSong Bible import (`.xmm` files)
+- [ ] Common import pipeline: all formats → `BibleImportSource` → `.wrbible`
+- [ ] Format auto-detection from file contents (not just extension)
+
+### M13.6 — ProPresenter Import
 - [ ] Read ProPresenter 6 files (`.pro6` — XML-based)
 - [ ] Read ProPresenter 7 files (`.pro` — protobuf-based)
 - [ ] Import songs, slides, and arrangements
 - [ ] Import backgrounds (reference paths)
 
-### M13.5 — Backup & Restore
+### M13.7 — Backup & Restore
 - [ ] Full backup: ZIP containing database + media references + config
-- [ ] Bundled backup: ZIP containing database + all media files
+- [ ] Bundled backup: ZIP containing database + all media files + Bible files
 - [ ] Restore from backup (replace or merge)
 - [ ] Export individual songs as `.wrs` files
 - [ ] Export service plans as `.wrsvc` files
+- [ ] Export Bible versions as `.wrbible` files
 
-**Definition of Done:** User can import their existing song library from EasyWorship or ProPresenter, export songs, and create full backups.
+**Definition of Done:** User can import their existing song library AND Bible files from EasyWorship (.bblx, .ewb), import from ProPresenter, import Bibles from OSIS/USFM/Zefania, export songs, and create full backups including Bible data.
 
 ---
 

@@ -225,7 +225,156 @@
 | Multi-version display | Show 2 versions side-by-side | P1 | High |
 | Bible search | Full-text search across verses | P0 | Medium |
 
-### 7.2 Scripture Display
+### 7.2 EasyWorship Bible Format Compatibility
+
+WorshipRS must import Bible modules from EasyWorship so churches migrating can keep using their existing Bible files.
+
+#### 7.2.1 Supported EasyWorship Bible Formats
+
+| Format | Extension | EW Version | Structure | Priority | Complexity |
+|---|---|---|---|---|---|
+| EasyWorship Bible v1 | `.ewb` | EW 2007–2009 | Custom binary (Delphi TDataPacket) | P1 | High |
+| EasyWorship Bible v2 | `.bblx` | EW 6+ | SQLite database | P0 | Medium |
+| EasyWorship Bible v3 | `.db` / `.bblx` | EW 7+ | SQLite with updated schema | P0 | Medium |
+| EasyWorship Schedule Bible refs | `.ewsx` | EW 6+ | XML/ZIP with embedded verse refs | P1 | Medium |
+
+#### 7.2.2 `.bblx` / `.db` Format (EW 6/7+ — SQLite-based)
+
+EasyWorship 6 and later store Bibles as SQLite databases. The schema is:
+
+```
+Table: info
+├── id          INTEGER PRIMARY KEY
+├── name        TEXT        -- Bible version name (e.g., "King James Version")
+├── abbreviation TEXT       -- Short code (e.g., "KJV")
+├── language    TEXT        -- Language code
+├── copyright   TEXT        -- Copyright notice
+├── comments    TEXT        -- Additional notes
+└── font        TEXT        -- Suggested display font
+
+Table: books
+├── id          INTEGER PRIMARY KEY
+├── book_number INTEGER     -- 1-66 canonical order
+├── name        TEXT        -- Full book name (e.g., "Genesis")
+├── abbreviation TEXT       -- Short name (e.g., "Gen")
+└── chapters    INTEGER     -- Number of chapters in book
+
+Table: verses
+├── id          INTEGER PRIMARY KEY
+├── book_id     INTEGER     -- FK → books.id
+├── chapter     INTEGER     -- Chapter number
+├── verse       INTEGER     -- Verse number
+└── text        TEXT        -- Verse text (may contain RTF or plain text)
+```
+
+**Key implementation notes:**
+- Verse text may contain **RTF formatting** (Rich Text Format) — must strip RTF tags or convert to plain text
+- Some versions store text as **UTF-8**, others as **Windows-1252** — detect encoding
+- The `font` field in `info` may suggest a specific font for the language (e.g., Hebrew, Greek, Chinese)
+- Some `.bblx` files use **encryption/obfuscation** for copyrighted versions — only import unencrypted files
+- Book numbering follows Protestant canon (66 books), but some versions include Apocrypha (extra books after 66)
+
+#### 7.2.3 `.ewb` Format (EW 2007/2009 — Legacy Binary)
+
+Older EasyWorship versions used a proprietary binary format based on Delphi's `TClientDataSet` / `TDataPacket`:
+
+```
+File layout:
+├── Header (magic bytes + version)
+├── Field definitions (column names, types, sizes)
+├── Record data (books, chapters, verses as binary rows)
+└── Optional: blob data (RTF-encoded verse text)
+```
+
+**Key implementation notes:**
+- Based on Delphi/Borland `TClientDataSet` binary serialization
+- Field types: `ftString` (fixed-length), `ftMemo` (variable blob), `ftInteger`
+- Strings are encoded as **Windows-1252** or **UTF-16LE** depending on version
+- Verse text is stored as RTF blobs with Delphi memo encoding
+- Some fields use a custom compression (zlib)
+- Book names may be localized (e.g., Indonesian: "Kejadian" for Genesis)
+
+#### 7.2.4 Import Feature Matrix
+
+| Feature | `.bblx` (v2/v3) | `.ewb` (v1) |
+|---|---|---|
+| Version name & abbreviation | Yes | Yes |
+| Language detection | Yes | Partial (from encoding) |
+| Copyright info | Yes | Limited |
+| All 66 books | Yes | Yes |
+| Apocrypha books | If present | If present |
+| Plain text verses | Yes | After RTF stripping |
+| RTF-formatted verses | Strip or convert | Strip or convert |
+| Red-letter (words of Jesus) | If tagged | No |
+| Footnotes | If present | No |
+| Cross-references | If present | No |
+| Encoding handling | UTF-8 / Win-1252 | Win-1252 / UTF-16LE |
+| Encrypted versions | Skip (warn user) | N/A |
+
+#### 7.2.5 RTF Stripping
+
+EasyWorship frequently stores verse text as RTF. Example:
+
+```
+{\rtf1\ansi\deff0{\fonttbl{\f0 Arial;}}
+\pard In the beginning God created the heaven and the earth.\par}
+```
+
+Must be converted to plain text: `In the beginning God created the heaven and the earth.`
+
+RTF stripping rules:
+1. Remove `{\rtf1...}` header and font tables
+2. Remove control words (`\pard`, `\par`, `\b`, `\i`, `\f0`, `\fs24`, etc.)
+3. Preserve actual text content between control words
+4. Handle escaped characters: `\'e9` → `é`, `\{` → `{`, `\}` → `}`
+5. Handle Unicode escapes: `舗?` → `'` (right single quote)
+6. Optionally preserve bold/italic as markup for red-letter editions
+
+#### 7.2.6 Bible Data Model Extensions for EW Compatibility
+
+```rust
+struct BibleImportSource {
+    format: BibleFormat,
+    path: PathBuf,
+    detected_encoding: Encoding,
+    version_info: BibleVersionInfo,
+    book_count: u16,
+    verse_count: u32,
+    has_apocrypha: bool,
+    is_encrypted: bool,
+}
+
+enum BibleFormat {
+    EasyWorshipBblx,    // .bblx SQLite (EW 6+)
+    EasyWorshipEwb,     // .ewb binary (EW 2007/2009)
+    WorshipRsNative,    // .wrbible (our own format)
+    OpenSongXml,        // OpenSong XML Bible format
+    OsisBible,          // OSIS XML standard
+    UsfmBible,          // USFM text format (SIL/UBS)
+    ZefaniaBible,       // Zefania XML format
+    Custom(String),
+}
+
+enum Encoding {
+    Utf8,
+    Windows1252,
+    Utf16Le,
+    Iso8859_1,
+    Auto,  // auto-detect
+}
+
+struct BibleVersionInfo {
+    name: String,
+    abbreviation: String,
+    language: String,
+    copyright: Option<String>,
+    description: Option<String>,
+    right_to_left: bool,
+    suggested_font: Option<String>,
+}
+```
+
+### 7.3 Scripture Display
 
 | Feature | Description | Priority | Complexity |
 |---|---|---|---|
@@ -492,6 +641,9 @@
 | Feature | Description | Priority | Complexity |
 |---|---|---|---|
 | EasyWorship DB import | Import from EasyWorship database files | P1 | High |
+| EasyWorship Bible import (.bblx) | Import Bible from EW 6/7+ SQLite format | P0 | Medium |
+| EasyWorship Bible import (.ewb) | Import Bible from EW 2007/2009 binary format | P1 | High |
+| EasyWorship schedule Bible refs | Extract Bible references from .ewsx files | P1 | Medium |
 | ProPresenter import | Import .pro6/.pro7 files | P1 | High |
 | OpenLyrics import | Import OpenLyrics XML format | P1 | Medium |
 | SongSelect import | Import from CCLI SongSelect | P1 | Medium |
@@ -499,6 +651,9 @@
 | Plain text import | Import lyrics from .txt files | P0 | Low |
 | ChordPro import | Import ChordPro format | P2 | Medium |
 | OpenSong import | Import OpenSong XML format | P2 | Medium |
+| OSIS Bible import | Import OSIS XML standard Bible files | P2 | Medium |
+| USFM Bible import | Import USFM text format (SIL/UBS standard) | P2 | Medium |
+| Zefania Bible import | Import Zefania XML Bible format | P2 | Medium |
 
 ### 19.2 Export Formats
 
@@ -801,7 +956,8 @@ enum TransitionType {
 
 **Goal:** Production-ready for church use.
 
-- [ ] Import from EasyWorship / ProPresenter
+- [ ] Import from EasyWorship (songs + Bibles: .bblx, .ewb)
+- [ ] Import from ProPresenter
 - [ ] Export and backup system
 - [ ] Remote control API + web UI
 - [ ] Theme editor
@@ -857,8 +1013,14 @@ enum TransitionType {
 | Theme file | `.wrtheme` | Theme export |
 | Library backup | `.wrbackup` | Full library backup (zip-based) |
 | Bible module | `.wrbible` | Bible version data (SQLite) |
+| EW Bible (import) | `.bblx` | EasyWorship 6/7+ Bible (SQLite) |
+| EW Bible legacy (import) | `.ewb` | EasyWorship 2007/2009 Bible (binary) |
+| OSIS Bible (import) | `.xml` | OSIS XML standard Bible |
+| USFM Bible (import) | `.usfm` / `.sfm` | SIL/UBS USFM text format |
+| Zefania Bible (import) | `.xml` | Zefania XML Bible format |
 
-All file formats use ZIP containers with JSON metadata + binary assets.
+All native file formats use ZIP containers with JSON metadata + binary assets.
+Imported Bible formats are converted to `.wrbible` (SQLite) on import.
 
 ---
 
@@ -883,6 +1045,9 @@ All file formats use ZIP containers with JSON metadata + binary assets.
 | Cross-platform | Windows only | Win + Mac | Win + Mac + Linux |
 | Price | $149+ | $399+ | Open Source |
 | Motion backgrounds | Paid add-on | Built-in | Built-in |
+| **Bible format compat** | .ewb/.bblx only | Built-in only | .bblx, .ewb, OSIS, USFM, Zefania |
+| Bible import from EW | N/A (native) | No | Yes (.bblx + .ewb) |
+| Bible RTF stripping | N/A | N/A | Yes (auto-convert) |
 
 ---
 
