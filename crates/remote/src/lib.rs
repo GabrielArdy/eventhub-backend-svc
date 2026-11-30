@@ -1,17 +1,7 @@
 //! HTTP/WebSocket remote control API.
 
-pub mod placeholder {
-    pub fn version() -> &'static str {
-        "0.1.0"
-    }
-}
+pub mod server;
+pub mod state;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_version() {
-        assert_eq!(placeholder::version(), "0.1.0");
-    }
-}
+pub use server::{build_router, start_server};
+pub use state::{AppStateHandle, PresentationState, RemoteCommand, RemoteEvent};

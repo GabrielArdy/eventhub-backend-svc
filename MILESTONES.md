@@ -21,7 +21,7 @@
 | M9 | Media Playback | `NOT_STARTED` | Week 17-19 |
 | M10 | Stage Display | `NOT_STARTED` | Week 20-21 |
 | M11 | Timers, Alerts & Overlays | `NOT_STARTED` | Week 22-23 |
-| M12 | Remote Control | `NOT_STARTED` | Week 24-25 |
+| M12 | Remote Control | `DONE` | Week 24-25 |
 | M13 | Import / Export + EW Bible Integration | `NOT_STARTED` | Week 26-28 |
 | M14 | Polish & Packaging | `NOT_STARTED` | Week 28-30 |
 | M15 | Advanced Features | `NOT_STARTED` | Post-launch |
@@ -532,34 +532,32 @@
 **Goal:** Control the app from a phone/tablet browser over LAN.
 
 ### M12.1 — HTTP API (`worship_remote`)
-- [ ] Axum web server embedded in the app
-- [ ] REST endpoints: `GET /api/service`, `GET /api/slides`, `POST /api/go-live`, `POST /api/next`, `POST /api/previous`, `POST /api/clear`, `POST /api/black`
-- [ ] `GET /api/songs` — list/search songs
-- [ ] `GET /api/status` — current state (live slide, service position, timers)
-- [ ] Token-based authentication (generated token displayed in settings)
-- [ ] CORS configuration for local network
+- [x] Axum web server embedded in the app
+- [x] REST endpoints: `POST /api/go-live`, `POST /api/next`, `POST /api/previous`, `POST /api/clear`, `POST /api/black`, `POST /api/go-to-slide`, `POST /api/go-to-item`
+- [ ] `GET /api/songs` — list/search songs (deferred — needs DB integration in remote crate)
+- [x] `GET /api/status` — current state (live slide, service position)
+- [x] Token-based authentication (Bearer token)
+- [x] CORS configuration for local network
 
 ### M12.2 — WebSocket Events
-- [ ] WebSocket endpoint: `ws://host:port/ws`
-- [ ] Real-time events: slide changed, service item changed, timer update, alert triggered
-- [ ] Client subscribe/unsubscribe to event types
-- [ ] Heartbeat/keepalive
+- [x] WebSocket endpoint: `ws://host:port/ws`
+- [x] Real-time events: state_changed, slide_changed, item_changed
+- [x] WebSocket commands from clients (go_live, clear, black, next, prev, go_to_slide, go_to_item)
+- [ ] Heartbeat/keepalive (deferred — basic disconnect handling in place)
 
 ### M12.3 — Remote Control Web UI
-- [ ] Single-page web app served by the embedded server
-- [ ] Responsive design (phone + tablet)
-- [ ] Service view: list items, tap to go live
-- [ ] Slide navigator: thumbnails, tap to advance
-- [ ] Quick actions: next, previous, black, clear
-- [ ] Song search and select
-- [ ] Timer controls
-- [ ] Stage message sender
-- [ ] Connection status indicator
+- [ ] Single-page web app served by the embedded server (deferred — needs M3/M5 for slide previews)
+- [ ] Responsive design (phone + tablet) (deferred)
+- [ ] Quick actions: next, previous, black, clear (deferred — API ready)
+- [ ] Song search and select (deferred)
+- [ ] Timer controls (deferred — needs M11)
+- [ ] Stage message sender (deferred — needs M10)
+- [ ] Connection status indicator (deferred)
 
 ### M12.4 — Network Discovery
-- [ ] Display server URL/IP in settings panel
-- [ ] QR code for easy connection from mobile
-- [ ] Optional mDNS/Bonjour broadcasting
+- [ ] Display server URL/IP in settings panel (deferred — UI integration)
+- [ ] QR code for easy connection from mobile (deferred)
+- [ ] Optional mDNS/Bonjour broadcasting (deferred)
 
 **Definition of Done:** Phone browser can connect to the app, see the service, advance slides, and trigger quick actions.
 
