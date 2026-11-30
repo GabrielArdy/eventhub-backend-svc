@@ -1,16 +1,44 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import SongList from "./components/SongList";
+import SongEditor from "./components/SongEditor";
 
 function App() {
   const [version, setVersion] = useState<string>("");
+  const [selectedSongId, setSelectedSongId] = useState<string | null>(null);
+  const [isNewSong, setIsNewSong] = useState(false);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  async function loadVersion() {
-    const v = await invoke<string>("get_app_version");
-    setVersion(v);
+  useEffect(() => {
+    invoke<string>("get_app_version").then(setVersion);
+  }, []);
+
+  function handleNewSong() {
+    setSelectedSongId(null);
+    setIsNewSong(true);
   }
 
-  if (!version) {
-    loadVersion();
+  function handleSelectSong(id: string) {
+    setSelectedSongId(id);
+    setIsNewSong(false);
+  }
+
+  function handleSaved() {
+    setIsNewSong(false);
+    setRefreshTrigger((n) => n + 1);
+  }
+
+  function handleDeleted() {
+    setSelectedSongId(null);
+    setIsNewSong(false);
+    setRefreshTrigger((n) => n + 1);
+  }
+
+  function handleCancel() {
+    if (isNewSong) {
+      setIsNewSong(false);
+      setSelectedSongId(null);
+    }
   }
 
   return (
@@ -21,12 +49,21 @@ function App() {
       </header>
       <main className="app-main">
         <div className="panel library-panel">
-          <h2>Library</h2>
-          <p>Songs, Scripture, Media</p>
+          <SongList
+            selectedId={selectedSongId}
+            onSelect={handleSelectSong}
+            onNewSong={handleNewSong}
+            refreshTrigger={refreshTrigger}
+          />
         </div>
         <div className="panel editor-panel">
-          <h2>Editor</h2>
-          <p>Select an item to edit</p>
+          <SongEditor
+            songId={selectedSongId}
+            isNew={isNewSong}
+            onSaved={handleSaved}
+            onDeleted={handleDeleted}
+            onCancel={handleCancel}
+          />
         </div>
         <div className="panel service-panel">
           <h2>Service Plan</h2>

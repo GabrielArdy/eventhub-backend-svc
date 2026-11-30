@@ -1,17 +1,7 @@
-//! Song management, search, and formatting.
+//! Song management, search, and formatting for WorshipRS.
 
-pub mod placeholder {
-    pub fn version() -> &'static str {
-        "0.1.0"
-    }
-}
+pub mod model;
+pub mod repository;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_version() {
-        assert_eq!(placeholder::version(), "0.1.0");
-    }
-}
+pub use model::*;
+pub use repository::SongRepository;

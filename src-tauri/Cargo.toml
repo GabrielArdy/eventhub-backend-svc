@@ -15,7 +15,10 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 worship_core = { path = "../crates/core" }
+worship_db = { path = "../crates/db" }
+worship_songs = { path = "../crates/songs" }
 serde = { workspace = true }
 serde_json = { workspace = true }
+uuid = { workspace = true }
 tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"

@@ -74,7 +74,7 @@ mod tests {
     #[test]
     fn test_open_in_memory() {
         let db = Database::open_in_memory().unwrap();
-        assert_eq!(db.migration_version().unwrap(), 7);
+        assert_eq!(db.migration_version().unwrap(), 8);
     }
 
     #[test]
@@ -82,7 +82,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let db_path = dir.path().join("test.db");
         let db = Database::open(&db_path).unwrap();
-        assert_eq!(db.migration_version().unwrap(), 7);
+        assert_eq!(db.migration_version().unwrap(), 8);
         assert!(db_path.exists());
     }
 

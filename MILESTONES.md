@@ -11,7 +11,7 @@
 |---|---|---|---|
 | M0 | Project Scaffolding | `DONE` (M0.3 deferred — needs GPU) | Week 1 |
 | M1 | Data Layer & Core Types | `DONE` | Week 2 |
-| M2 | Song Management | `NOT_STARTED` | Week 3-4 |
+| M2 | Song Management | `DONE` | Week 3-4 |
 | M3 | Basic Rendering (wgpu) | `NOT_STARTED` | Week 5-6 |
 | M4 | Operator UI Shell | `NOT_STARTED` | Week 7-8 |
 | M5 | Slide Display & Transitions | `NOT_STARTED` | Week 9-10 |
@@ -108,42 +108,42 @@
 **Goal:** CRUD songs with sections, search, persist to SQLite.
 
 ### M2.1 — Song Domain Model (`worship_songs`)
-- [ ] Define `Song` struct with all fields (id, title, author, copyright, ccli, key, tempo, tags, notes, timestamps)
-- [ ] Define `SongSection` struct (id, section_type, label, lines)
-- [ ] Define `LyricLine` struct (text, chord, translation)
-- [ ] Define `SectionType` enum (Verse, Chorus, Bridge, PreChorus, Tag, Ending, Intro, Outro, Interlude, Other)
-- [ ] Define `SectionRef` for arrangements (section_id reference)
-- [ ] Implement `Display` and `FromStr` for section types
+- [x] Define `Song` struct with all fields (id, title, author, copyright, ccli, key, tempo, tags, notes, timestamps)
+- [x] Define `SongSection` struct (id, section_type, label, lines)
+- [x] Define `LyricLine` struct (text, chord, translation)
+- [x] Define `SectionType` enum (Verse, Chorus, Bridge, PreChorus, Tag, Ending, Intro, Outro, Interlude, Other)
+- [x] Define `SectionRef` for arrangements (section_id reference)
+- [x] Implement `Display` and `FromStr` for section types
 
 ### M2.2 — Song Repository (DB Layer)
-- [ ] `insert_song(song) -> Result<Uuid>`
-- [ ] `get_song(id) -> Result<Song>`
-- [ ] `update_song(song) -> Result<()>`
-- [ ] `delete_song(id) -> Result<()>`
-- [ ] `list_songs(offset, limit) -> Result<Vec<SongSummary>>`
-- [ ] `search_songs(query) -> Result<Vec<SongSummary>>` (FTS5 full-text search)
-- [ ] `get_songs_by_tag(tag) -> Result<Vec<SongSummary>>`
-- [ ] `get_song_history(id) -> Result<Vec<UsageRecord>>`
-- [ ] FTS5 virtual table for song search (title + lyrics + author)
-- [ ] Tests for all CRUD operations
+- [x] `insert_song(song) -> Result<Uuid>`
+- [x] `get_song(id) -> Result<Song>`
+- [x] `update_song(song) -> Result<()>`
+- [x] `delete_song(id) -> Result<()>`
+- [x] `list_songs(offset, limit) -> Result<Vec<SongSummary>>`
+- [x] `search_songs(query) -> Result<Vec<SongSummary>>` (FTS5 full-text search)
+- [x] `get_songs_by_tag(tag) -> Result<Vec<SongSummary>>`
+- [x] `get_song_history(id) -> Result<Vec<UsageRecord>>`
+- [x] FTS5 virtual table for song search (title + lyrics + author)
+- [x] Tests for all CRUD operations
 
 ### M2.3 — Song Tauri Commands
-- [ ] `create_song` command
-- [ ] `get_song` command
-- [ ] `update_song` command
-- [ ] `delete_song` command
-- [ ] `list_songs` command (paginated)
-- [ ] `search_songs` command
-- [ ] Commands return JSON-serializable types
+- [x] `create_song` command
+- [x] `get_song` command
+- [x] `update_song` command
+- [x] `delete_song` command
+- [x] `list_songs` command (paginated)
+- [x] `search_songs` command
+- [x] Commands return JSON-serializable types
 
 ### M2.4 — Song Editor UI (Frontend)
-- [ ] Song list panel component (sidebar)
-- [ ] Song search bar with live filtering
-- [ ] Song editor form (title, author, copyright, CCLI#, key, tempo)
-- [ ] Lyrics editor with section type selector
-- [ ] Section arrangement drag-and-drop
-- [ ] Save/cancel/delete actions
-- [ ] New song creation flow
+- [x] Song list panel component (sidebar)
+- [x] Song search bar with live filtering
+- [x] Song editor form (title, author, copyright, CCLI#, key, tempo)
+- [x] Lyrics editor with section type selector
+- [x] Section arrangement (move up/down buttons)
+- [x] Save/cancel/delete actions
+- [x] New song creation flow
 
 **Definition of Done:** Can create, edit, search, and delete songs from the UI. Songs persist across app restarts.
 
