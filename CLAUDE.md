@@ -1,0 +1,134 @@
+# CLAUDE.md — WorshipRS Project Context
+
+## What This Project Is
+
+**WorshipRS** is a cross-platform desktop worship presentation application built in Rust, inspired by ProPresenter and EasyWorship. It displays song lyrics, scripture, presentations, and media on projection screens during church services.
+
+## Repository
+
+- **Repo:** `GabrielArdy/presenter-worship`
+- **Branch:** `claude/presenter-pro-rust-desktop-3yyakr`
+- **Origin remote points to:** `https://github.com/GabrielArdy/presenter-worship.git`
+
+## Key Documents
+
+- `FEATURE_MAP.md` — Full feature mapping with priorities, complexity, data models, and architecture
+- `MILESTONES.md` — Implementation plan with trackable milestones and task checklists
+- `CLAUDE.md` — This file. Project context for Claude agents
+
+## Technology Stack
+
+| Layer | Choice |
+|---|---|
+| Language | Rust (2021 edition) |
+| GUI / Operator UI | Tauri v2 + TypeScript/React frontend |
+| Output Rendering | wgpu (GPU-accelerated) |
+| Windowing | winit (multi-monitor) |
+| Video | gstreamer-rs |
+| Audio | cpal + rodio |
+| Database | rusqlite (SQLite) |
+| Serialization | serde + serde_json |
+| Text Rendering | cosmic-text |
+| Async Runtime | tokio |
+| Remote Control API | axum (HTTP/WebSocket) |
+
+## Project Structure (Target)
+
+```
+presenter-worship/
+├── CLAUDE.md                # This file
+├── FEATURE_MAP.md           # Feature mapping document
+├── MILESTONES.md            # Implementation milestones
+├── Cargo.toml               # Workspace root
+├── crates/
+│   ├── core/                # Shared types, traits, errors
+│   ├── db/                  # SQLite layer, migrations
+│   ├── render/              # wgpu rendering pipeline
+│   ├── media/               # Video/audio via GStreamer
+│   ├── songs/               # Song management
+│   ├── bible/               # Scripture lookup
+│   ├── planner/             # Service schedule
+│   ├── remote/              # HTTP/WS remote control
+│   ├── output/              # Output window management
+│   ├── import/              # Import from other apps
+│   └── plugin/              # WASM plugin system
+├── src-tauri/               # Tauri v2 backend
+│   ├── src/
+│   │   └── main.rs
+│   ├── Cargo.toml
+│   └── tauri.conf.json
+├── src/                     # Frontend (React + TypeScript)
+│   ├── App.tsx
+│   ├── components/
+│   ├── pages/
+│   └── styles/
+├── assets/
+│   ├── bibles/              # Bible SQLite databases
+│   ├── fonts/               # Bundled fonts
+│   ├── themes/              # Default themes
+│   └── icons/               # App icons
+└── tests/
+    ├── integration/
+    └── fixtures/
+```
+
+## Architecture Decisions
+
+1. **Tauri v2 for operator UI** — web-based UI gives design freedom; Rust backend handles logic
+2. **wgpu for output rendering** — separate GPU-rendered window for projection output
+3. **Separate render thread** — UI thread and render thread communicate via channels
+4. **SQLite for all data** — songs, scripture, settings, service plans all in SQLite
+5. **Workspace with crates** — each domain is a separate crate for modularity
+
+## Development Rules
+
+- Use `cargo clippy` and `cargo fmt` before every commit
+- All public APIs must have doc comments
+- Database changes require migrations (use `rusqlite` migration system)
+- Frontend uses TypeScript strict mode
+- No `unwrap()` in library crates — use proper error handling with `thiserror`
+- Output rendering must maintain 60 FPS target
+- Test coverage required for core logic (songs, bible, planner)
+
+## Build Commands
+
+```bash
+# Check everything compiles
+cargo check --workspace
+
+# Run tests
+cargo test --workspace
+
+# Run clippy
+cargo clippy --workspace -- -D warnings
+
+# Format
+cargo fmt --all
+
+# Run the app (dev mode)
+cargo tauri dev
+
+# Build release
+cargo tauri build
+```
+
+## Current Status
+
+Check `MILESTONES.md` for the current milestone and task progress. Each milestone has checkboxes `[x]` for completed tasks and `[ ]` for pending ones.
+
+## How to Continue Work
+
+1. Read `MILESTONES.md` to find the current active milestone
+2. Look for the first unchecked `[ ]` task in that milestone
+3. Implement it, test it, check the box `[x]`
+4. Commit with a clear message referencing the milestone (e.g., `M1.2: Add SQLite database setup`)
+5. Push to `claude/presenter-pro-rust-desktop-3yyakr`
+6. If a milestone is fully complete, move to the next one
+
+## Naming Conventions
+
+- Rust: snake_case for functions/variables, PascalCase for types/traits
+- Frontend: camelCase for functions/variables, PascalCase for components
+- Database tables: snake_case, plural (e.g., `songs`, `bible_verses`)
+- Files: snake_case for Rust, PascalCase for React components
+- Crate names: `worship_<domain>` (e.g., `worship_core`, `worship_songs`)

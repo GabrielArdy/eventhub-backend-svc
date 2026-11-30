@@ -1,0 +1,702 @@
+# WorshipRS — Milestone Implementation Plan
+
+> Each milestone is a shippable increment. Tasks are ordered by dependency.
+> Mark `[x]` when done. Agents: pick the first `[ ]` in the current milestone.
+
+---
+
+## Progress Tracker
+
+| Milestone | Name | Status | Target |
+|---|---|---|---|
+| M0 | Project Scaffolding | `NOT_STARTED` | Week 1 |
+| M1 | Data Layer & Core Types | `NOT_STARTED` | Week 2 |
+| M2 | Song Management | `NOT_STARTED` | Week 3-4 |
+| M3 | Basic Rendering (wgpu) | `NOT_STARTED` | Week 5-6 |
+| M4 | Operator UI Shell | `NOT_STARTED` | Week 7-8 |
+| M5 | Slide Display & Transitions | `NOT_STARTED` | Week 9-10 |
+| M6 | Scripture / Bible | `NOT_STARTED` | Week 11-12 |
+| M7 | Service Planner | `NOT_STARTED` | Week 13-14 |
+| M8 | Theme System | `NOT_STARTED` | Week 15-16 |
+| M9 | Media Playback | `NOT_STARTED` | Week 17-19 |
+| M10 | Stage Display | `NOT_STARTED` | Week 20-21 |
+| M11 | Timers, Alerts & Overlays | `NOT_STARTED` | Week 22-23 |
+| M12 | Remote Control | `NOT_STARTED` | Week 24-25 |
+| M13 | Import / Export | `NOT_STARTED` | Week 26-27 |
+| M14 | Polish & Packaging | `NOT_STARTED` | Week 28-30 |
+| M15 | Advanced Features | `NOT_STARTED` | Post-launch |
+
+---
+
+## M0 — Project Scaffolding
+
+**Goal:** Cargo workspace builds, Tauri dev mode launches, wgpu window opens.
+
+### M0.1 — Rust Workspace Setup
+- [ ] Initialize `Cargo.toml` as workspace root
+- [ ] Create crate stubs: `core`, `db`, `render`, `songs`, `bible`, `planner`, `media`, `remote`, `output`, `import`, `plugin`
+- [ ] Each crate has `lib.rs` with a placeholder module doc comment
+- [ ] `cargo check --workspace` passes
+
+### M0.2 — Tauri v2 Setup
+- [ ] Initialize Tauri v2 project in `src-tauri/`
+- [ ] Set up frontend scaffold (React + TypeScript + Vite)
+- [ ] Configure `tauri.conf.json` (app name, window settings, permissions)
+- [ ] `cargo tauri dev` launches a window with "WorshipRS" title
+- [ ] Add Tauri commands skeleton in `src-tauri/src/main.rs`
+
+### M0.3 — wgpu Output Window Prototype
+- [ ] Create `crates/render/src/lib.rs` with wgpu initialization
+- [ ] Open a second `winit` window (simulating output screen)
+- [ ] Render a solid color background via wgpu pipeline
+- [ ] Window can go fullscreen and return to windowed mode
+- [ ] Verify it works as a standalone binary (`cargo run -p worship_render --example basic_window`)
+
+### M0.4 — CI & Tooling
+- [ ] Add `.rustfmt.toml` with project formatting rules
+- [ ] Add `clippy.toml` or workspace-level clippy config
+- [ ] Add `rust-toolchain.toml` pinning stable Rust version
+- [ ] Add `.gitignore` for Rust + Node + Tauri artifacts
+- [ ] Verify `cargo clippy --workspace -- -D warnings` passes
+- [ ] Verify `cargo fmt --all --check` passes
+
+**Definition of Done:** `cargo tauri dev` shows a Tauri window, a second wgpu window opens with a colored background, all crate stubs compile.
+
+---
+
+## M1 — Data Layer & Core Types
+
+**Goal:** SQLite database with migrations, core domain types defined.
+
+### M1.1 — Core Types (`worship_core`)
+- [ ] Define `Color`, `Rect`, `Point`, `Size` types
+- [ ] Define `TextStyle` struct (font, size, color, bold, italic, alignment, outline, shadow)
+- [ ] Define `Background` enum (SolidColor, Gradient, Image, Video, Motion)
+- [ ] Define `Transition` struct and `TransitionType` enum (Fade, Wipe*, Push*, Zoom*, Dissolve*, Blur, None)
+- [ ] Define `ImageFit` enum (Fill, Fit, Stretch, Tile, Center)
+- [ ] Define `EasingFunction` enum (Linear, EaseIn, EaseOut, EaseInOut)
+- [ ] Define shared error types with `thiserror`
+- [ ] Unit tests for type conversions and serialization
+
+### M1.2 — Database Setup (`worship_db`)
+- [ ] Add `rusqlite` with bundled SQLite feature
+- [ ] Create `Database` struct with connection pool (r2d2)
+- [ ] Implement migration system (versioned SQL files)
+- [ ] Migration 001: Create `songs` table
+- [ ] Migration 002: Create `song_sections` table
+- [ ] Migration 003: Create `themes` table
+- [ ] Migration 004: Create `service_plans` and `service_items` tables
+- [ ] Migration 005: Create `media_library` table
+- [ ] Migration 006: Create `settings` key-value table
+- [ ] Migration 007: Create `bible_versions` and `bible_verses` tables
+- [ ] Database opens/creates file at configurable path
+- [ ] Tests: migrations run cleanly, tables exist
+
+### M1.3 — Configuration System
+- [ ] Define `AppConfig` struct (paths, defaults, display settings)
+- [ ] Load/save config from `config.json` using serde
+- [ ] Default config created on first launch
+- [ ] Config path follows OS conventions (`dirs` crate): `~/.config/worshiprs/` Linux, `~/Library/Application Support/worshiprs/` macOS, `%APPDATA%/worshiprs/` Windows
+
+**Definition of Done:** Database creates all tables, core types compile with serde support, config loads/saves.
+
+---
+
+## M2 — Song Management
+
+**Goal:** CRUD songs with sections, search, persist to SQLite.
+
+### M2.1 — Song Domain Model (`worship_songs`)
+- [ ] Define `Song` struct with all fields (id, title, author, copyright, ccli, key, tempo, tags, notes, timestamps)
+- [ ] Define `SongSection` struct (id, section_type, label, lines)
+- [ ] Define `LyricLine` struct (text, chord, translation)
+- [ ] Define `SectionType` enum (Verse, Chorus, Bridge, PreChorus, Tag, Ending, Intro, Outro, Interlude, Other)
+- [ ] Define `SectionRef` for arrangements (section_id reference)
+- [ ] Implement `Display` and `FromStr` for section types
+
+### M2.2 — Song Repository (DB Layer)
+- [ ] `insert_song(song) -> Result<Uuid>`
+- [ ] `get_song(id) -> Result<Song>`
+- [ ] `update_song(song) -> Result<()>`
+- [ ] `delete_song(id) -> Result<()>`
+- [ ] `list_songs(offset, limit) -> Result<Vec<SongSummary>>`
+- [ ] `search_songs(query) -> Result<Vec<SongSummary>>` (FTS5 full-text search)
+- [ ] `get_songs_by_tag(tag) -> Result<Vec<SongSummary>>`
+- [ ] `get_song_history(id) -> Result<Vec<UsageRecord>>`
+- [ ] FTS5 virtual table for song search (title + lyrics + author)
+- [ ] Tests for all CRUD operations
+
+### M2.3 — Song Tauri Commands
+- [ ] `create_song` command
+- [ ] `get_song` command
+- [ ] `update_song` command
+- [ ] `delete_song` command
+- [ ] `list_songs` command (paginated)
+- [ ] `search_songs` command
+- [ ] Commands return JSON-serializable types
+
+### M2.4 — Song Editor UI (Frontend)
+- [ ] Song list panel component (sidebar)
+- [ ] Song search bar with live filtering
+- [ ] Song editor form (title, author, copyright, CCLI#, key, tempo)
+- [ ] Lyrics editor with section type selector
+- [ ] Section arrangement drag-and-drop
+- [ ] Save/cancel/delete actions
+- [ ] New song creation flow
+
+**Definition of Done:** Can create, edit, search, and delete songs from the UI. Songs persist across app restarts.
+
+---
+
+## M3 — Basic Rendering (wgpu)
+
+**Goal:** Render styled text on a background in the output window.
+
+### M3.1 — Render Pipeline Architecture
+- [ ] Define `RenderState` struct (wgpu device, queue, surface, pipeline)
+- [ ] Implement render loop (request frame → build command buffer → present)
+- [ ] Target 60 FPS with vsync
+- [ ] Background clear color rendering
+- [ ] Handle window resize events (reconfigure surface)
+
+### M3.2 — Background Rendering
+- [ ] Render solid color backgrounds
+- [ ] Render gradient backgrounds (linear, radial)
+- [ ] Load and render image backgrounds (texture upload)
+- [ ] Image fit modes: fill, fit, center, stretch
+- [ ] Aspect ratio handling
+
+### M3.3 — Text Rendering
+- [ ] Integrate `cosmic-text` for text layout
+- [ ] Load system fonts and bundled fonts
+- [ ] Render single-line and multi-line text
+- [ ] Text styling: font family, size, color, bold, italic
+- [ ] Text alignment: left, center, right
+- [ ] Text outline rendering (stroke around glyphs)
+- [ ] Text shadow rendering (offset + blur)
+- [ ] Line spacing control
+- [ ] Text area positioning within slide bounds (margins/padding)
+- [ ] Anti-aliased text at output resolution
+
+### M3.4 — Layer Compositing
+- [ ] Define render layer stack: background → content → text → overlay
+- [ ] Alpha blending between layers
+- [ ] Clear layer (fully transparent)
+- [ ] Composite final frame from all layers
+
+### M3.5 — Communication Bridge
+- [ ] Define `RenderCommand` enum (ShowSlide, Clear, Black, Transition, etc.)
+- [ ] Channel (tokio mpsc) from main app to render thread
+- [ ] Render thread processes commands and updates output
+- [ ] Preview capture: render to texture → read back pixels → send to UI as thumbnail
+
+**Definition of Done:** Output window displays styled text on an image/color background at 60 FPS. Preview thumbnail appears in Tauri UI.
+
+---
+
+## M4 — Operator UI Shell
+
+**Goal:** Main application layout with panels, navigation, and live/preview panes.
+
+### M4.1 — Application Layout
+- [ ] Top toolbar: service controls (new, open, save), output controls (go live, black, clear)
+- [ ] Left panel: library browser (songs, scripture, media, presentations)
+- [ ] Center panel: item editor / slide editor
+- [ ] Right panel: service plan (playlist)
+- [ ] Bottom panel: live preview + output preview (side by side)
+- [ ] Panel resize handles
+- [ ] Dark theme as default
+
+### M4.2 — Library Browser
+- [ ] Tab navigation: Songs | Scripture | Media | Presentations
+- [ ] Song tab: list with search, click to load in editor
+- [ ] Scripture tab: book/chapter/verse picker (placeholder)
+- [ ] Media tab: grid of thumbnails (placeholder)
+- [ ] Presentations tab: list (placeholder)
+
+### M4.3 — Live / Preview Panel
+- [ ] Preview pane: shows what will display next
+- [ ] Live pane: shows current output (thumbnail from render thread)
+- [ ] Go Live button: sends preview to output
+- [ ] Clear button: clears output to black
+- [ ] Slide thumbnail strip for current item
+
+### M4.4 — Keyboard Shortcuts
+- [ ] `Space`/`Enter`: go live
+- [ ] `→`/`PageDown`: next slide
+- [ ] `←`/`PageUp`: previous slide
+- [ ] `B`: black screen
+- [ ] `Escape`: clear output
+- [ ] `Ctrl+N`: new song
+- [ ] `Ctrl+F`: search
+- [ ] `Ctrl+S`: save service
+- [ ] `Ctrl+O`: open service
+- [ ] Shortcut hints in tooltips
+
+**Definition of Done:** Full operator UI layout with functional song list, preview/live panes, and keyboard navigation.
+
+---
+
+## M5 — Slide Display & Transitions
+
+**Goal:** Songs render as slides with smooth transitions on the output.
+
+### M5.1 — Song-to-Slides Conversion
+- [ ] Convert `SongSection` to one or more `Slide` objects
+- [ ] Auto-pagination: split long sections based on max lines setting
+- [ ] Apply theme to generate styled slides (background + text style + layout)
+- [ ] Generate slide thumbnails for the operator UI
+- [ ] Blank/title slide generation (song title + author)
+
+### M5.2 — Slide Navigation
+- [ ] Navigate slides: next, previous, go-to-index
+- [ ] Slide state machine: current slide, next slide, transition state
+- [ ] Wrap-around option (loop from last to first)
+- [ ] Service item boundary detection (advance to next item)
+
+### M5.3 — Transition Engine
+- [ ] Transition state: progress (0.0 → 1.0), source slide, target slide
+- [ ] Fade transition (alpha crossfade)
+- [ ] Dissolve transition
+- [ ] Wipe transitions (left, right, up, down)
+- [ ] Push transitions (left, right)
+- [ ] Zoom transitions (in, out)
+- [ ] Configurable duration per transition (100ms – 3000ms)
+- [ ] Easing functions (linear, ease-in, ease-out, ease-in-out)
+- [ ] GPU shader-based transitions for performance
+- [ ] Transition preview in operator UI
+
+### M5.4 — Output States
+- [ ] Live slide display
+- [ ] Black screen (fade to black)
+- [ ] Clear/logo screen
+- [ ] Freeze output (hold current frame while navigating)
+
+**Definition of Done:** Selecting a song shows its slides as thumbnails, clicking a slide transitions it onto the output with configurable effects.
+
+---
+
+## M6 — Scripture / Bible
+
+**Goal:** Look up and display Bible verses on the output.
+
+### M6.1 — Bible Data (`worship_bible`)
+- [ ] Define `BibleBook` enum (66 books with abbreviations)
+- [ ] Define `BibleVersion` struct (id, name, language, copyright)
+- [ ] Define `BibleVerse` struct (book, chapter, verse, text)
+- [ ] SQLite schema for bible data (`bible_versions`, `bible_verses`)
+- [ ] Import script: load KJV from public domain source into SQLite
+- [ ] Bundle at least KJV as default Bible version
+
+### M6.2 — Verse Lookup
+- [ ] Parse reference strings: "John 3:16", "Gen 1:1-3", "Ps 23:1-6", "Matt 5:1-7:29"
+- [ ] Handle multi-chapter ranges: "John 3:16-4:3"
+- [ ] `get_verse(version, book, chapter, verse) -> Result<BibleVerse>`
+- [ ] `get_verse_range(version, reference) -> Result<Vec<BibleVerse>>`
+- [ ] `search_bible(version, query) -> Result<Vec<BibleVerse>>` (FTS)
+- [ ] Book name autocomplete (partial match)
+
+### M6.3 — Scripture-to-Slides
+- [ ] Convert verse range to slides (configurable verses-per-slide)
+- [ ] Include reference text on each slide (e.g., "John 3:16 KJV")
+- [ ] Apply scripture theme (distinct from song theme)
+- [ ] Generate slide thumbnails
+
+### M6.4 — Scripture UI
+- [ ] Book picker dropdown (or searchable list)
+- [ ] Chapter picker
+- [ ] Verse range input field with parsing
+- [ ] Version selector dropdown
+- [ ] Verse preview panel
+- [ ] "Add to Service" button
+- [ ] Quick search across all verses
+
+**Definition of Done:** User can search/browse Bible, select verses, preview slides, and display them on output with proper formatting.
+
+---
+
+## M7 — Service Planner
+
+**Goal:** Create and manage a service order (playlist) for a worship service.
+
+### M7.1 — Service Plan Model
+- [ ] Define `ServicePlan` struct (id, title, date, items, notes, timestamps)
+- [ ] Define `ServiceItem` enum (Song, Scripture, Presentation, Media, Header, Timer)
+- [ ] DB CRUD for service plans
+- [ ] DB CRUD for service items (ordered list)
+- [ ] Reorder items (update sort order)
+
+### M7.2 — Service Plan UI
+- [ ] Service panel (right sidebar): ordered list of items
+- [ ] Drag-and-drop reordering
+- [ ] Add item: from song library, scripture, media, or header
+- [ ] Remove item from service
+- [ ] Item type icons (musical note, book, image, text)
+- [ ] Item notes (editable per item)
+- [ ] Current item highlight
+- [ ] Next/previous item navigation
+
+### M7.3 — Service Playback
+- [ ] Click item → load its slides into the slide navigator
+- [ ] Auto-advance to next item's first slide when current item ends
+- [ ] Service progress indicator (item X of Y)
+- [ ] Go-to-item (click any item to jump)
+
+### M7.4 — Service File Operations
+- [ ] Save service to file (`.wrsvc` — JSON in ZIP)
+- [ ] Open service from file
+- [ ] New service (blank)
+- [ ] Recent services list
+- [ ] Auto-save (periodic, to temp file)
+- [ ] Service templates (save as template, create from template)
+
+**Definition of Done:** User can build a service with songs + scripture, navigate through it during a live service, save and reopen services.
+
+---
+
+## M8 — Theme System
+
+**Goal:** Create, edit, and apply visual themes to slides.
+
+### M8.1 — Theme Model
+- [ ] Define `Theme` struct (id, name, background, text_style, text_area, transition)
+- [ ] DB CRUD for themes
+- [ ] Default themes: "Clean White", "Dark Worship", "Nature", "Abstract Blue"
+- [ ] Ship 4-6 built-in themes with bundled backgrounds
+
+### M8.2 — Theme Application
+- [ ] Apply theme to song slides (background + text style + layout)
+- [ ] Apply theme to scripture slides
+- [ ] Per-song theme override
+- [ ] Per-service-item theme override
+- [ ] Global default theme setting
+- [ ] Theme preview rendering
+
+### M8.3 — Theme Editor UI
+- [ ] Background picker (color, gradient, image browser, video browser)
+- [ ] Text style controls (font, size, color, outline, shadow)
+- [ ] Text area positioning (drag handles or numeric input)
+- [ ] Transition picker
+- [ ] Live preview of theme changes
+- [ ] Save as new theme / update existing
+
+**Definition of Done:** Multiple themes available, user can create custom themes, apply per-song or globally, with live preview.
+
+---
+
+## M9 — Media Playback
+
+**Goal:** Play video and audio files in the output and as backgrounds.
+
+### M9.1 — Video Playback (`worship_media`)
+- [ ] GStreamer initialization and pipeline setup
+- [ ] Decode video frames to textures (gstreamer → wgpu texture)
+- [ ] Supported formats: MP4 (H.264), MOV, WebM (VP9), AVI
+- [ ] Play/pause/stop controls
+- [ ] Seek to position
+- [ ] Volume control
+- [ ] Playback progress reporting (current time / duration)
+
+### M9.2 — Video in Output
+- [ ] Video as full-screen foreground content
+- [ ] Video as slide background (looping)
+- [ ] Seamless video loop (gapless restart)
+- [ ] Video with text overlay (lyrics over video background)
+- [ ] Video aspect ratio handling
+
+### M9.3 — Audio Playback
+- [ ] Audio file playback: MP3, WAV, FLAC, OGG, AAC
+- [ ] Background audio (ambient/pre-service music)
+- [ ] Play/pause/stop/seek controls
+- [ ] Volume control per track
+- [ ] Master volume control
+- [ ] Audio output device selection
+
+### M9.4 — Media Library
+- [ ] Scan directory for media files
+- [ ] Store media metadata in DB (path, type, duration, dimensions, thumbnail)
+- [ ] Generate video thumbnails
+- [ ] Media browser UI: grid with thumbnails
+- [ ] Media categories/folders
+- [ ] Search media by name
+- [ ] Drag media into service plan or slide editor
+- [ ] Missing file detection and warning
+
+**Definition of Done:** Videos play on output (foreground and as backgrounds), audio plays with controls, media library indexes and browses files.
+
+---
+
+## M10 — Stage Display
+
+**Goal:** Separate output window for stage monitors showing current/next content.
+
+### M10.1 — Stage Display Window
+- [ ] Open third window (stage display) on configurable monitor
+- [ ] Stage display layout: split between current and next
+- [ ] Current slide section (large, top/left)
+- [ ] Next slide section (smaller, bottom/right)
+- [ ] Clock display (current time)
+- [ ] Timer display area
+
+### M10.2 — Stage Content
+- [ ] Show current lyrics (what audience sees)
+- [ ] Show next section/slide preview
+- [ ] Show chord charts above lyrics (for musicians)
+- [ ] Show service notes for current item
+- [ ] Show stage messages (ad-hoc text from operator)
+
+### M10.3 — Stage Configuration
+- [ ] Configure stage display layout (which panels visible)
+- [ ] Font size settings for stage (larger for readability)
+- [ ] Color scheme for stage (high contrast)
+- [ ] Enable/disable individual sections
+- [ ] Stage display on/off toggle
+
+**Definition of Done:** Stage monitor shows current lyrics, next slide preview, clock, and optional chords on a configurable layout.
+
+---
+
+## M11 — Timers, Alerts & Overlays
+
+**Goal:** Countdown timers, text alerts, and persistent overlays on output.
+
+### M11.1 — Timer System
+- [ ] Define `Timer` struct (id, name, type, duration, state, style)
+- [ ] Countdown timer (from duration to zero)
+- [ ] Count-up timer (elapsed from start)
+- [ ] Clock display (current time, 12h/24h)
+- [ ] Timer controls: start, pause, reset
+- [ ] Multiple simultaneous timers
+- [ ] Timer on output (position configurable)
+- [ ] Timer on stage display
+- [ ] Timer-zero trigger (action when done: go to black, next item, alert)
+- [ ] Timer presets (save common timers)
+
+### M11.2 — Alert System
+- [ ] Text alert overlay on output (bottom ticker / top banner)
+- [ ] Alert styling: font, color, background color, position
+- [ ] Alert animations: scroll left, fade in/out, slide in
+- [ ] Alert duration (auto-dismiss after N seconds)
+- [ ] Alert presets (save common messages)
+- [ ] Alert queue (multiple alerts in sequence)
+- [ ] Alert UI: input field + style picker + go button
+
+### M11.3 — Persistent Overlays
+- [ ] Logo overlay (corner watermark, configurable position)
+- [ ] Lower-third overlay (name/title bar)
+- [ ] Lower-third templates (editable fields)
+- [ ] Overlay on/off toggle
+- [ ] Overlay above all other content
+
+**Definition of Done:** Countdown timers display on output/stage, text alerts scroll across output, logo watermark persists.
+
+---
+
+## M12 — Remote Control
+
+**Goal:** Control the app from a phone/tablet browser over LAN.
+
+### M12.1 — HTTP API (`worship_remote`)
+- [ ] Axum web server embedded in the app
+- [ ] REST endpoints: `GET /api/service`, `GET /api/slides`, `POST /api/go-live`, `POST /api/next`, `POST /api/previous`, `POST /api/clear`, `POST /api/black`
+- [ ] `GET /api/songs` — list/search songs
+- [ ] `GET /api/status` — current state (live slide, service position, timers)
+- [ ] Token-based authentication (generated token displayed in settings)
+- [ ] CORS configuration for local network
+
+### M12.2 — WebSocket Events
+- [ ] WebSocket endpoint: `ws://host:port/ws`
+- [ ] Real-time events: slide changed, service item changed, timer update, alert triggered
+- [ ] Client subscribe/unsubscribe to event types
+- [ ] Heartbeat/keepalive
+
+### M12.3 — Remote Control Web UI
+- [ ] Single-page web app served by the embedded server
+- [ ] Responsive design (phone + tablet)
+- [ ] Service view: list items, tap to go live
+- [ ] Slide navigator: thumbnails, tap to advance
+- [ ] Quick actions: next, previous, black, clear
+- [ ] Song search and select
+- [ ] Timer controls
+- [ ] Stage message sender
+- [ ] Connection status indicator
+
+### M12.4 — Network Discovery
+- [ ] Display server URL/IP in settings panel
+- [ ] QR code for easy connection from mobile
+- [ ] Optional mDNS/Bonjour broadcasting
+
+**Definition of Done:** Phone browser can connect to the app, see the service, advance slides, and trigger quick actions.
+
+---
+
+## M13 — Import / Export
+
+**Goal:** Import songs from other worship software, export and backup data.
+
+### M13.1 — Plain Text Import/Export
+- [ ] Import lyrics from `.txt` files (detect section labels)
+- [ ] Export song lyrics as `.txt`
+- [ ] Batch import from folder of `.txt` files
+
+### M13.2 — OpenLyrics Format
+- [ ] Import OpenLyrics XML (`.xml`)
+- [ ] Export to OpenLyrics XML
+- [ ] Map section types between formats
+
+### M13.3 — EasyWorship Import
+- [ ] Read EasyWorship database format (`.db` / `.ewdb`)
+- [ ] Import songs with sections and metadata
+- [ ] Import schedules (best effort)
+- [ ] Handle encoding issues (EasyWorship uses various encodings)
+
+### M13.4 — ProPresenter Import
+- [ ] Read ProPresenter 6 files (`.pro6` — XML-based)
+- [ ] Read ProPresenter 7 files (`.pro` — protobuf-based)
+- [ ] Import songs, slides, and arrangements
+- [ ] Import backgrounds (reference paths)
+
+### M13.5 — Backup & Restore
+- [ ] Full backup: ZIP containing database + media references + config
+- [ ] Bundled backup: ZIP containing database + all media files
+- [ ] Restore from backup (replace or merge)
+- [ ] Export individual songs as `.wrs` files
+- [ ] Export service plans as `.wrsvc` files
+
+**Definition of Done:** User can import their existing song library from EasyWorship or ProPresenter, export songs, and create full backups.
+
+---
+
+## M14 — Polish & Packaging
+
+**Goal:** Production-ready application with installers for all platforms.
+
+### M14.1 — Performance Optimization
+- [ ] Profile and optimize render pipeline (maintain 60 FPS)
+- [ ] Optimize SQLite queries (indexes, query plans)
+- [ ] Lazy-load media thumbnails
+- [ ] Reduce memory usage for large libraries
+- [ ] Startup time optimization (< 3 seconds)
+
+### M14.2 — Error Handling & Recovery
+- [ ] Crash recovery: auto-save service state periodically
+- [ ] Recover last session on restart after crash
+- [ ] Graceful handling of missing media files
+- [ ] User-friendly error messages (no raw Rust errors)
+- [ ] Logging system (file-based, rotated)
+
+### M14.3 — Installer Packaging
+- [ ] Windows: `.msi` installer via WiX
+- [ ] macOS: `.dmg` with `.app` bundle
+- [ ] Linux: `.deb` package
+- [ ] Linux: `.AppImage` portable
+- [ ] Bundle GStreamer runtime (or document dependency)
+- [ ] Bundle default Bible data
+- [ ] Bundle default themes and backgrounds
+- [ ] Application icons for all platforms
+
+### M14.4 — Auto-Update
+- [ ] Tauri updater integration
+- [ ] Update check on startup (configurable)
+- [ ] Release channel: stable / beta
+- [ ] Update notification in UI
+
+### M14.5 — Documentation
+- [ ] User guide (built-in help or web-based)
+- [ ] Keyboard shortcut reference
+- [ ] First-launch onboarding wizard
+- [ ] FAQ and troubleshooting
+
+**Definition of Done:** Installable on Windows/macOS/Linux, auto-updates work, crashes are recoverable, performance targets met.
+
+---
+
+## M15 — Advanced Features (Post-Launch)
+
+**Goal:** Extended capabilities for power users and integrations.
+
+### M15.1 — Multi-Language Lyrics
+- [ ] Second language field per lyric line
+- [ ] Dual-language display mode (primary + secondary)
+- [ ] Language toggle in operator UI
+- [ ] Per-language font settings
+
+### M15.2 — NDI Output
+- [ ] NDI SDK integration (or open-source NDI library)
+- [ ] Send output as NDI source
+- [ ] NDI source naming
+- [ ] NDI alpha channel support
+
+### M15.3 — Virtual Camera
+- [ ] Expose output as virtual webcam device
+- [ ] Platform-specific implementation (v4l2 Linux, AVFoundation macOS, DirectShow Windows)
+
+### M15.4 — Plugin System
+- [ ] WASM runtime (wasmtime)
+- [ ] Plugin API: register new service item types, backgrounds, overlays
+- [ ] Plugin sandboxing (limited filesystem/network access)
+- [ ] Plugin marketplace / registry (future)
+
+### M15.5 — Integrations
+- [ ] Planning Center Online sync
+- [ ] CCLI SongSelect direct import
+- [ ] MIDI trigger input (advance slides, trigger actions)
+- [ ] OSC protocol support
+- [ ] Spout (Windows) / Syphon (macOS) texture sharing
+
+### M15.6 — Presentation Editor
+- [ ] Drag-and-drop slide editor (text boxes, images, shapes)
+- [ ] PowerPoint `.pptx` import
+- [ ] Slide master templates
+- [ ] Basic animations (entrance/exit)
+
+### M15.7 — Cloud Sync
+- [ ] User accounts (optional)
+- [ ] Sync song library across devices
+- [ ] Sync themes and service templates
+- [ ] Conflict resolution
+
+**Definition of Done:** These are stretch goals — each is independently shippable as a feature update.
+
+---
+
+## Dependency Graph
+
+```
+M0 (Scaffold)
+ ├── M1 (Data Layer)
+ │    ├── M2 (Songs)
+ │    │    └── M5 (Slides & Transitions) ← requires M3
+ │    ├── M6 (Scripture)
+ │    └── M7 (Service Planner) ← requires M2, M6
+ ├── M3 (Rendering)
+ │    ├── M5 (Slides & Transitions)
+ │    ├── M9 (Media) ← partially independent
+ │    └── M10 (Stage Display) ← requires M5
+ ├── M4 (Operator UI)
+ │    ├── M5 (Slides & Transitions)
+ │    └── M7 (Service Planner)
+ ├── M8 (Themes) ← requires M1, M3
+ ├── M11 (Timers/Alerts) ← requires M3, M4
+ ├── M12 (Remote) ← requires M7
+ ├── M13 (Import/Export) ← requires M2, M6
+ └── M14 (Polish) ← requires all above
+      └── M15 (Advanced) ← post M14
+```
+
+---
+
+## Notes for Agents
+
+- **Always check this file first** to find where to continue
+- **Update status** in the Progress Tracker table when starting/completing a milestone
+- **Check boxes** `[x]` as individual tasks complete
+- **Commit after each sub-milestone** (M0.1, M0.2, etc.) — not after each checkbox
+- **Commit message format:** `M<n>.<sub>: <description>` (e.g., `M0.1: Set up Cargo workspace with crate stubs`)
+- **If blocked**, note the blocker as a comment under the task and move to the next unblocked task
+- **Test before marking done** — run `cargo check`, `cargo test`, `cargo clippy` after each milestone
+
+---
+
+*Document Version: 1.0*
+*Last Updated: 2026-11-30*
