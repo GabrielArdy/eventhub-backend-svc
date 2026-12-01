@@ -1,17 +1,16 @@
-//! Video and audio playback via GStreamer.
+//! Video and audio playback, media library for WorshipRS.
 
-pub mod placeholder {
-    pub fn version() -> &'static str {
-        "0.1.0"
-    }
-}
+pub mod audio;
+pub mod library;
+pub mod playback;
+pub mod video;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_version() {
-        assert_eq!(placeholder::version(), "0.1.0");
-    }
-}
+pub use audio::{AudioDevice, AudioInfo, AudioManager, AudioPlayer};
+pub use library::{
+    detect_media_type, scan_directory, MediaFilter, MediaItem, MediaLibrary, MediaType, ScanResult,
+};
+pub use playback::{
+    AspectRatioMode, AudioFormat, AudioPlayerConfig, PlaybackCommand, PlaybackProgress,
+    PlaybackState, VideoFormat, VideoPlayerConfig, VolumeControl,
+};
+pub use video::{CropRect, PixelFormat, VideoFrame, VideoInfo, VideoPlayer, VideoRenderConfig};
