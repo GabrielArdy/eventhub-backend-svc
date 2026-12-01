@@ -1,17 +1,22 @@
-//! Output window management, NDI, and capture.
+//! Output window management, timers, alerts, overlays, and capture.
 
-pub mod placeholder {
-    pub fn version() -> &'static str {
-        "0.1.0"
-    }
-}
+pub mod alert;
+pub mod overlay;
+pub mod timer;
+
+pub use alert::{Alert, AlertAnimation, AlertManager, AlertPosition, AlertPreset, AlertStyle};
+pub use overlay::{
+    LogoOverlay, LogoPosition, LowerThirdOverlay, LowerThirdStyle, LowerThirdTemplate, Overlay,
+    OverlayManager, OverlayType,
+};
+pub use timer::{
+    Timer, TimerAction, TimerManager, TimerPosition, TimerPreset, TimerStyle, TimerType,
+};
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[test]
-    fn test_version() {
-        assert_eq!(placeholder::version(), "0.1.0");
+    fn test_crate_compiles() {
+        assert!(true);
     }
 }

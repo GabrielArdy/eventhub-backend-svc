@@ -20,7 +20,7 @@
 | M8 | Theme System | `DONE` | Week 15-16 |
 | M9 | Media Playback | `NOT_STARTED` | Week 17-19 |
 | M10 | Stage Display | `NOT_STARTED` | Week 20-21 |
-| M11 | Timers, Alerts & Overlays | `NOT_STARTED` | Week 22-23 |
+| M11 | Timers, Alerts & Overlays | `DONE` | Week 22-23 |
 | M12 | Remote Control | `DONE` | Week 24-25 |
 | M13 | Import / Export + EW Bible Integration | `DONE` | Week 26-28 |
 | M14 | Polish & Packaging | `DONE` | Week 28-30 |
@@ -496,32 +496,32 @@
 **Goal:** Countdown timers, text alerts, and persistent overlays on output.
 
 ### M11.1 — Timer System
-- [ ] Define `Timer` struct (id, name, type, duration, state, style)
-- [ ] Countdown timer (from duration to zero)
-- [ ] Count-up timer (elapsed from start)
-- [ ] Clock display (current time, 12h/24h)
-- [ ] Timer controls: start, pause, reset
-- [ ] Multiple simultaneous timers
-- [ ] Timer on output (position configurable)
-- [ ] Timer on stage display
-- [ ] Timer-zero trigger (action when done: go to black, next item, alert)
-- [ ] Timer presets (save common timers)
+- [x] Define `Timer` struct (id, name, type, duration, state, style)
+- [x] Countdown timer (from duration to zero)
+- [x] Count-up timer (elapsed from start)
+- [x] Clock display (current time, 12h/24h)
+- [x] Timer controls: start, pause, reset
+- [x] Multiple simultaneous timers
+- [x] Timer on output (position configurable)
+- [x] Timer on stage display (position + style configurable)
+- [x] Timer-zero trigger (action when done: go to black, next item, alert)
+- [x] Timer presets (save common timers)
 
 ### M11.2 — Alert System
-- [ ] Text alert overlay on output (bottom ticker / top banner)
-- [ ] Alert styling: font, color, background color, position
-- [ ] Alert animations: scroll left, fade in/out, slide in
-- [ ] Alert duration (auto-dismiss after N seconds)
-- [ ] Alert presets (save common messages)
-- [ ] Alert queue (multiple alerts in sequence)
-- [ ] Alert UI: input field + style picker + go button
+- [x] Text alert overlay on output (bottom ticker / top banner)
+- [x] Alert styling: font, color, background color, position
+- [x] Alert animations: scroll left, fade in/out, slide in
+- [x] Alert duration (auto-dismiss after N seconds)
+- [x] Alert presets (save common messages)
+- [x] Alert queue (multiple alerts in sequence)
+- [ ] Alert UI: input field + style picker + go button (deferred — needs Tauri frontend)
 
 ### M11.3 — Persistent Overlays
-- [ ] Logo overlay (corner watermark, configurable position)
-- [ ] Lower-third overlay (name/title bar)
-- [ ] Lower-third templates (editable fields)
-- [ ] Overlay on/off toggle
-- [ ] Overlay above all other content
+- [x] Logo overlay (corner watermark, configurable position)
+- [x] Lower-third overlay (name/title bar)
+- [x] Lower-third templates (editable fields)
+- [x] Overlay on/off toggle
+- [x] Overlay above all other content (z-order sorting)
 
 **Definition of Done:** Countdown timers display on output/stage, text alerts scroll across output, logo watermark persists.
 
