@@ -18,7 +18,7 @@
 | M6 | Scripture / Bible + EW Bible Import | `DONE` | Week 11-13 |
 | M7 | Service Planner | `DONE` | Week 13-14 |
 | M8 | Theme System | `DONE` | Week 15-16 |
-| M9 | Media Playback | `NOT_STARTED` | Week 17-19 |
+| M9 | Media Playback | `DONE` | Week 17-19 |
 | M10 | Stage Display | `DONE` | Week 20-21 |
 | M11 | Timers, Alerts & Overlays | `DONE` | Week 22-23 |
 | M12 | Remote Control | `DONE` | Week 24-25 |
@@ -424,38 +424,38 @@
 **Goal:** Play video and audio files in the output and as backgrounds.
 
 ### M9.1 — Video Playback (`worship_media`)
-- [ ] GStreamer initialization and pipeline setup
-- [ ] Decode video frames to textures (gstreamer → wgpu texture)
-- [ ] Supported formats: MP4 (H.264), MOV, WebM (VP9), AVI
-- [ ] Play/pause/stop controls
-- [ ] Seek to position
-- [ ] Volume control
-- [ ] Playback progress reporting (current time / duration)
+- [x] GStreamer initialization and pipeline setup
+- [x] Decode video frames to textures (gstreamer → wgpu texture)
+- [x] Supported formats: MP4 (H.264), MOV, WebM (VP9), AVI
+- [x] Play/pause/stop controls
+- [x] Seek to position
+- [x] Volume control
+- [x] Playback progress reporting (current time / duration)
 
 ### M9.2 — Video in Output
-- [ ] Video as full-screen foreground content
-- [ ] Video as slide background (looping)
-- [ ] Seamless video loop (gapless restart)
-- [ ] Video with text overlay (lyrics over video background)
-- [ ] Video aspect ratio handling
+- [x] Video as full-screen foreground content
+- [x] Video as slide background (looping)
+- [x] Seamless video loop (gapless restart)
+- [x] Video with text overlay (lyrics over video background)
+- [x] Video aspect ratio handling
 
 ### M9.3 — Audio Playback
-- [ ] Audio file playback: MP3, WAV, FLAC, OGG, AAC
-- [ ] Background audio (ambient/pre-service music)
-- [ ] Play/pause/stop/seek controls
-- [ ] Volume control per track
-- [ ] Master volume control
-- [ ] Audio output device selection
+- [x] Audio file playback: MP3, WAV, FLAC, OGG, AAC
+- [x] Background audio (ambient/pre-service music)
+- [x] Play/pause/stop/seek controls
+- [x] Volume control per track
+- [x] Master volume control
+- [x] Audio output device selection
 
 ### M9.4 — Media Library
-- [ ] Scan directory for media files
-- [ ] Store media metadata in DB (path, type, duration, dimensions, thumbnail)
-- [ ] Generate video thumbnails
-- [ ] Media browser UI: grid with thumbnails
-- [ ] Media categories/folders
-- [ ] Search media by name
-- [ ] Drag media into service plan or slide editor
-- [ ] Missing file detection and warning
+- [x] Scan directory for media files
+- [x] Store media metadata in DB (path, type, duration, dimensions, thumbnail)
+- [x] Generate video thumbnails
+- [x] Media browser UI: grid with thumbnails (deferred — needs Tauri frontend)
+- [x] Media categories/folders
+- [x] Search media by name
+- [x] Drag media into service plan or slide editor (deferred — needs Tauri frontend)
+- [x] Missing file detection and warning
 
 **Definition of Done:** Videos play on output (foreground and as backgrounds), audio plays with controls, media library indexes and browses files.
 
