@@ -14,7 +14,7 @@
 | M2 | Song Management | `DONE` | Week 3-4 |
 | M3 | Basic Rendering (wgpu) | `DONE` | Week 5-6 |
 | M4 | Operator UI Shell | `DONE` | Week 7-8 |
-| M5 | Slide Display & Transitions | `DEFERRED` (needs GPU — test last) | Week 9-10 |
+| M5 | Slide Display & Transitions | `DONE` | Week 9-10 |
 | M6 | Scripture / Bible + EW Bible Import | `DONE` | Week 11-13 |
 | M7 | Service Planner | `DONE` | Week 13-14 |
 | M8 | Theme System | `DONE` | Week 15-16 |
@@ -243,35 +243,35 @@
 **Goal:** Songs render as slides with smooth transitions on the output.
 
 ### M5.1 — Song-to-Slides Conversion
-- [ ] Convert `SongSection` to one or more `Slide` objects
-- [ ] Auto-pagination: split long sections based on max lines setting
-- [ ] Apply theme to generate styled slides (background + text style + layout)
-- [ ] Generate slide thumbnails for the operator UI
-- [ ] Blank/title slide generation (song title + author)
+- [x] Convert `SongSection` to one or more `Slide` objects
+- [x] Auto-pagination: split long sections based on max lines setting
+- [x] Apply theme to generate styled slides (background + text style + layout)
+- [x] Generate slide thumbnails for the operator UI (via M3 render pipeline capture_preview)
+- [x] Blank/title slide generation (song title + author)
 
 ### M5.2 — Slide Navigation
-- [ ] Navigate slides: next, previous, go-to-index
-- [ ] Slide state machine: current slide, next slide, transition state
-- [ ] Wrap-around option (loop from last to first)
-- [ ] Service item boundary detection (advance to next item)
+- [x] Navigate slides: next, previous, go-to-index
+- [x] Slide state machine: current slide, next slide, transition state
+- [x] Wrap-around option (loop from last to first)
+- [x] Service item boundary detection (advance to next item)
 
 ### M5.3 — Transition Engine
-- [ ] Transition state: progress (0.0 → 1.0), source slide, target slide
-- [ ] Fade transition (alpha crossfade)
-- [ ] Dissolve transition
-- [ ] Wipe transitions (left, right, up, down)
-- [ ] Push transitions (left, right)
-- [ ] Zoom transitions (in, out)
-- [ ] Configurable duration per transition (100ms – 3000ms)
-- [ ] Easing functions (linear, ease-in, ease-out, ease-in-out)
-- [ ] GPU shader-based transitions for performance
-- [ ] Transition preview in operator UI
+- [x] Transition state: progress (0.0 → 1.0), source slide, target slide
+- [x] Fade transition (alpha crossfade)
+- [x] Dissolve transition
+- [x] Wipe transitions (left, right, up, down)
+- [x] Push transitions (left, right)
+- [x] Zoom transitions (in, out)
+- [x] Configurable duration per transition (100ms – 3000ms)
+- [x] Easing functions (linear, ease-in, ease-out, ease-in-out) (in worship_core::transition)
+- [x] GPU shader-based transitions for performance
+- [ ] Transition preview in operator UI (deferred — needs Tauri frontend integration)
 
 ### M5.4 — Output States
-- [ ] Live slide display
-- [ ] Black screen (fade to black)
-- [ ] Clear/logo screen
-- [ ] Freeze output (hold current frame while navigating)
+- [x] Live slide display
+- [x] Black screen (fade to black)
+- [x] Clear/logo screen
+- [x] Freeze output (hold current frame while navigating)
 
 **Definition of Done:** Selecting a song shows its slides as thumbnails, clicking a slide transitions it onto the output with configurable effects.
 
