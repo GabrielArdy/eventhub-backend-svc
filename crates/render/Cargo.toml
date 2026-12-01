@@ -16,6 +16,11 @@ chrono = { workspace = true }
 rusqlite = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
+wgpu = "24.0"
+bytemuck = { version = "1.21", features = ["derive"] }
+tokio = { workspace = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+pollster = "0.4"
 
 [dev-dependencies]
 tempfile = "3.14"
