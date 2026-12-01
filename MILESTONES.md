@@ -19,7 +19,7 @@
 | M7 | Service Planner | `DONE` | Week 13-14 |
 | M8 | Theme System | `DONE` | Week 15-16 |
 | M9 | Media Playback | `NOT_STARTED` | Week 17-19 |
-| M10 | Stage Display | `NOT_STARTED` | Week 20-21 |
+| M10 | Stage Display | `DONE` | Week 20-21 |
 | M11 | Timers, Alerts & Overlays | `DONE` | Week 22-23 |
 | M12 | Remote Control | `DONE` | Week 24-25 |
 | M13 | Import / Export + EW Bible Integration | `DONE` | Week 26-28 |
@@ -466,26 +466,26 @@
 **Goal:** Separate output window for stage monitors showing current/next content.
 
 ### M10.1 — Stage Display Window
-- [ ] Open third window (stage display) on configurable monitor
-- [ ] Stage display layout: split between current and next
-- [ ] Current slide section (large, top/left)
-- [ ] Next slide section (smaller, bottom/right)
-- [ ] Clock display (current time)
-- [ ] Timer display area
+- [x] Open third window (stage display) on configurable monitor
+- [x] Stage display layout: split between current and next
+- [x] Current slide section (large, top/left)
+- [x] Next slide section (smaller, bottom/right)
+- [x] Clock display (current time)
+- [x] Timer display area
 
 ### M10.2 — Stage Content
-- [ ] Show current lyrics (what audience sees)
-- [ ] Show next section/slide preview
-- [ ] Show chord charts above lyrics (for musicians)
-- [ ] Show service notes for current item
-- [ ] Show stage messages (ad-hoc text from operator)
+- [x] Show current lyrics (what audience sees)
+- [x] Show next section/slide preview
+- [x] Show chord charts above lyrics (for musicians)
+- [x] Show service notes for current item
+- [x] Show stage messages (ad-hoc text from operator)
 
 ### M10.3 — Stage Configuration
-- [ ] Configure stage display layout (which panels visible)
-- [ ] Font size settings for stage (larger for readability)
-- [ ] Color scheme for stage (high contrast)
-- [ ] Enable/disable individual sections
-- [ ] Stage display on/off toggle
+- [x] Configure stage display layout (which panels visible)
+- [x] Font size settings for stage (larger for readability)
+- [x] Color scheme for stage (high contrast)
+- [x] Enable/disable individual sections
+- [x] Stage display on/off toggle
 
 **Definition of Done:** Stage monitor shows current lyrics, next slide preview, clock, and optional chords on a configurable layout.
 
