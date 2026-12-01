@@ -1,0 +1,12 @@
+[package]
+name = "worship_plugin"
+description = "WASM-based plugin system for WorshipRS"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+worship_core = { path = "../core" }
+thiserror = { workspace = true }
+tracing = { workspace = true }

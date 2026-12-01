@@ -1,0 +1,20 @@
+[package]
+name = "worship_planner"
+description = "Service schedule and playlist management for WorshipRS"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+worship_core = { path = "../core" }
+worship_db = { path = "../db" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+thiserror = { workspace = true }
+chrono = { workspace = true }
+rusqlite = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3.14"

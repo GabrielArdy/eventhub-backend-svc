@@ -1,0 +1,28 @@
+[package]
+name = "worship_app"
+description = "WorshipRS desktop application"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[lib]
+name = "worship_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+worship_core = { path = "../crates/core" }
+worship_db = { path = "../crates/db" }
+worship_songs = { path = "../crates/songs" }
+worship_bible = { path = "../crates/bible" }
+worship_planner = { path = "../crates/planner" }
+worship_render = { path = "../crates/render" }
+worship_import = { path = "../crates/import" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"

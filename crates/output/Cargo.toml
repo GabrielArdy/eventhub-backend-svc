@@ -1,0 +1,13 @@
+[package]
+name = "worship_output"
+description = "Output window management and capture for WorshipRS"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+worship_core = { path = "../core" }
+worship_render = { path = "../render" }
+thiserror = { workspace = true }
+tracing = { workspace = true }
