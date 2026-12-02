@@ -54,8 +54,7 @@ pub enum MidiAction {
 }
 
 /// Configuration for MIDI input.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct MidiConfig {
     pub enabled: bool,
     pub device_name: Option<String>,
@@ -208,8 +207,7 @@ impl Default for PlanningCenterConfig {
 }
 
 /// Configuration for CCLI SongSelect import.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct CcliConfig {
     pub enabled: bool,
     pub license_number: String,

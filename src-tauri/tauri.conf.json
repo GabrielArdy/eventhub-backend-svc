@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/nicegui/tauri-schema/main/tauri.conf.json",
   "productName": "WorshipRS",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "com.worshiprs.app",
   "build": {
     "frontendDist": "../dist",
