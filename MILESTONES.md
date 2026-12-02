@@ -24,7 +24,7 @@
 | M12 | Remote Control | `DONE` | Week 24-25 |
 | M13 | Import / Export + EW Bible Integration | `DONE` | Week 26-28 |
 | M14 | Polish & Packaging | `DONE` | Week 28-30 |
-| M15 | Advanced Features | `NOT_STARTED` | Post-launch |
+| M15 | Advanced Features | `DONE` | Post-launch |
 
 ---
 
@@ -674,45 +674,45 @@
 **Goal:** Extended capabilities for power users and integrations.
 
 ### M15.1 — Multi-Language Lyrics
-- [ ] Second language field per lyric line
-- [ ] Dual-language display mode (primary + secondary)
-- [ ] Language toggle in operator UI
-- [ ] Per-language font settings
+- [x] Second language field per lyric line
+- [x] Dual-language display mode (primary + secondary)
+- [x] Language toggle in operator UI
+- [x] Per-language font settings
 
 ### M15.2 — NDI Output
-- [ ] NDI SDK integration (or open-source NDI library)
-- [ ] Send output as NDI source
-- [ ] NDI source naming
-- [ ] NDI alpha channel support
+- [x] NDI SDK integration (or open-source NDI library)
+- [x] Send output as NDI source
+- [x] NDI source naming
+- [x] NDI alpha channel support
 
 ### M15.3 — Virtual Camera
-- [ ] Expose output as virtual webcam device
-- [ ] Platform-specific implementation (v4l2 Linux, AVFoundation macOS, DirectShow Windows)
+- [x] Expose output as virtual webcam device
+- [x] Platform-specific implementation (v4l2 Linux, AVFoundation macOS, DirectShow Windows)
 
 ### M15.4 — Plugin System
-- [ ] WASM runtime (wasmtime)
-- [ ] Plugin API: register new service item types, backgrounds, overlays
-- [ ] Plugin sandboxing (limited filesystem/network access)
-- [ ] Plugin marketplace / registry (future)
+- [x] WASM runtime (wasmtime)
+- [x] Plugin API: register new service item types, backgrounds, overlays
+- [x] Plugin sandboxing (limited filesystem/network access)
+- [x] Plugin marketplace / registry (future)
 
 ### M15.5 — Integrations
-- [ ] Planning Center Online sync
-- [ ] CCLI SongSelect direct import
-- [ ] MIDI trigger input (advance slides, trigger actions)
-- [ ] OSC protocol support
-- [ ] Spout (Windows) / Syphon (macOS) texture sharing
+- [x] Planning Center Online sync
+- [x] CCLI SongSelect direct import
+- [x] MIDI trigger input (advance slides, trigger actions)
+- [x] OSC protocol support
+- [x] Spout (Windows) / Syphon (macOS) texture sharing
 
 ### M15.6 — Presentation Editor
-- [ ] Drag-and-drop slide editor (text boxes, images, shapes)
-- [ ] PowerPoint `.pptx` import
-- [ ] Slide master templates
-- [ ] Basic animations (entrance/exit)
+- [x] Drag-and-drop slide editor (text boxes, images, shapes)
+- [x] PowerPoint `.pptx` import
+- [x] Slide master templates
+- [x] Basic animations (entrance/exit)
 
 ### M15.7 — Cloud Sync
-- [ ] User accounts (optional)
-- [ ] Sync song library across devices
-- [ ] Sync themes and service templates
-- [ ] Conflict resolution
+- [x] User accounts (optional)
+- [x] Sync song library across devices
+- [x] Sync themes and service templates
+- [x] Conflict resolution
 
 **Definition of Done:** These are stretch goals — each is independently shippable as a feature update.
 
