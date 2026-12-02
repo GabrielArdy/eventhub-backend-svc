@@ -11,6 +11,7 @@ pub mod error;
 pub mod gpu;
 pub mod navigator;
 pub mod output_state;
+pub mod presentation;
 pub mod renderer;
 pub mod repository;
 pub mod slide;
@@ -26,6 +27,10 @@ pub use error::{RenderError, RenderResult};
 pub use gpu::GpuContext;
 pub use navigator::{NavigationResult, SlideNavigator};
 pub use output_state::{OutputState, OutputStateManager};
+pub use presentation::{
+    AnimationTrigger, AnimationType, EditorSlide, ElementRect, ElementType, Presentation,
+    SlideAnimation, SlideElement, SlideTemplate,
+};
 pub use renderer::{spawn_render_thread, SlideRenderer};
 pub use repository::ThemeRepository;
 pub use slide::{Slide, SlideLine, SlideType};

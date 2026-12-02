@@ -1,17 +1,9 @@
 //! WASM-based plugin system for extensibility.
 
-pub mod placeholder {
-    pub fn version() -> &'static str {
-        "0.1.0"
-    }
-}
+pub mod manifest;
+pub mod registry;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_version() {
-        assert_eq!(placeholder::version(), "0.1.0");
-    }
-}
+pub use manifest::{
+    InstalledPlugin, PluginCapability, PluginManifest, PluginPermissions, PluginState,
+};
+pub use registry::{MarketplaceEntry, PluginRegistry};
